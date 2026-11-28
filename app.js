@@ -6,18 +6,22 @@ let idb = null;
 function initMediaDB() {
     return new Promise((resolve) => {
         if (!window.indexedDB) return resolve(null);
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = (e) => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains(STORE_NAME)) {
-                db.createObjectStore(STORE_NAME);
-            }
-        };
-        req.onsuccess = (e) => {
-            idb = e.target.result;
-            resolve(idb);
-        };
-        req.onerror = () => resolve(null);
+        try {
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(STORE_NAME)) {
+                    db.createObjectStore(STORE_NAME);
+                }
+            };
+            req.onsuccess = (e) => {
+                idb = e.target.result;
+                resolve(idb);
+            };
+            req.onerror = () => resolve(null);
+        } catch (e) {
+            resolve(null);
+        }
     });
 }
 
@@ -29,7 +33,9 @@ function saveBlobToIDB(key, blob) {
             tx.objectStore(STORE_NAME).put(blob, key);
             tx.oncomplete = () => resolve(true);
             tx.onerror = () => resolve(false);
-        } catch (e) { resolve(false); }
+        } catch (e) {
+            resolve(false);
+        }
     });
 }
 
@@ -41,12 +47,15 @@ function getBlobFromIDB(key) {
             const req = tx.objectStore(STORE_NAME).get(key);
             req.onsuccess = () => resolve(req.result || null);
             req.onerror = () => resolve(null);
-        } catch (e) { resolve(null); }
+        } catch (e) {
+            resolve(null);
+        }
     });
 }
 
 const runtimeBlobUrls = {};
 async function resolveMediaSrc(item) {
+    if (!item) return '';
     if (item.mediaUrl) return item.mediaUrl;
     if (item.mediaKey) {
         if (runtimeBlobUrls[item.mediaKey]) return runtimeBlobUrls[item.mediaKey];
@@ -142,11 +151,38 @@ const defaultState = {
     feedFilter: 'all'
 };
 
-let state = JSON.parse(localStorage.getItem('byeapp_v3_state')) || defaultState;
+function loadInitialState() {
+    try {
+        const raw = localStorage.getItem('byeapp_v3_state');
+        if (!raw) return structuredCloneSafe(defaultState);
+        const parsed = JSON.parse(raw);
+        return {
+            ...structuredCloneSafe(defaultState),
+            ...parsed,
+            profile: { ...defaultState.profile, ...(parsed.profile || {}) },
+            stories: Array.isArray(parsed.stories) && parsed.stories.length ? parsed.stories : structuredCloneSafe(defaultState.stories),
+            posts: Array.isArray(parsed.posts) ? parsed.posts : structuredCloneSafe(defaultState.posts),
+            videos: Array.isArray(parsed.videos) && parsed.videos.length ? parsed.videos : structuredCloneSafe(defaultState.videos),
+            contacts: Array.isArray(parsed.contacts) && parsed.contacts.length ? parsed.contacts : structuredCloneSafe(defaultState.contacts),
+            chats: parsed.chats && typeof parsed.chats === 'object' ? parsed.chats : structuredCloneSafe(defaultState.chats),
+            activeChatId: parsed.activeChatId || 'global_room',
+            feedFilter: parsed.feedFilter || 'all'
+        };
+    } catch (e) {
+        return structuredCloneSafe(defaultState);
+    }
+}
+
+function structuredCloneSafe(obj) {
+    return JSON.parse(JSON.stringify(obj));
+}
+
+let state = loadInitialState();
 let firebaseDb = null;
 let phpApiUrl = '';
 let phpPollTimer = null;
 let isCloudConnected = false;
+let toastTimer = null;
 
 function saveState() {
     try {
@@ -158,9 +194,11 @@ function saveState() {
 
 function showToast(msg) {
     const el = document.getElementById('toastEl');
+    if (!el) return;
     el.textContent = msg;
     el.classList.add('show');
-    setTimeout(() => el.classList.remove('show'), 2600);
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
 function switchView(viewName) {
@@ -169,7 +207,14 @@ function switchView(viewName) {
         b.classList.toggle('active', b.dataset.view === viewName);
     });
     const target = document.getElementById(viewName + '-view');
-    if (target) target.classList.add('active');
+    if (target) {
+        target.classList.add('active');
+        target.scrollTop = 0;
+    }
+    if (viewName === 'chats') {
+        renderContacts();
+        renderMessages();
+    }
     if (viewName === 'pulse') renderStudioStats();
     if (viewName === 'watch') renderWatchSection();
 }
@@ -216,7 +261,7 @@ function renderStories() {
     `;
     state.stories.forEach(s => {
         html += `
-            <div class="story-card" onclick="viewStory('${s.id}')">
+            <div class="story-card" onclick="viewStory('${escapeHtml(s.id)}')">
                 <div class="story-ring">
                     <div class="story-avatar">${escapeHtml(s.avatar || 'U')}</div>
                 </div>
@@ -234,9 +279,9 @@ async function viewStory(storyId) {
     const box = document.getElementById('storyViewerContent');
     const src = await resolveMediaSrc(story);
     if (src && story.mediaType === 'video') {
-        box.innerHTML = `<video src="${src}" controls autoplay style="max-width:100%;max-height:360px;border-radius:10px;"></video><p>${escapeHtml(story.text || '')}</p>`;
+        box.innerHTML = `<video src="${escapeHtml(src)}" controls playsinline autoplay style="max-width:100%;max-height:360px;border-radius:10px;"></video><p>${escapeHtml(story.text || '')}</p>`;
     } else if (src) {
-        box.innerHTML = `<img src="${src}" style="max-width:100%;max-height:360px;border-radius:10px;"><p>${escapeHtml(story.text || '')}</p>`;
+        box.innerHTML = `<img src="${escapeHtml(src)}" alt="Story media" style="max-width:100%;max-height:360px;border-radius:10px;"><p>${escapeHtml(story.text || '')}</p>`;
     } else {
         box.innerHTML = `<p style="font-size:1.2rem;font-weight:700;">${escapeHtml(story.text)}</p>`;
     }
@@ -246,7 +291,8 @@ async function viewStory(storyId) {
 let quickMedia = null;
 
 function handleQuickFile(e, type) {
-    const file = e.target.files[0];
+    const input = e && e.target;
+    const file = input && input.files && input.files[0];
     if (!file) return;
     const previewUrl = URL.createObjectURL(file);
     quickMedia = { type, file, previewUrl };
@@ -254,10 +300,11 @@ function handleQuickFile(e, type) {
     const inner = document.getElementById('quickPreviewInner');
     box.classList.add('show');
     if (type === 'reel') {
-        inner.innerHTML = `<video src="${previewUrl}" controls muted></video>`;
+        inner.innerHTML = `<video src="${escapeHtml(previewUrl)}" controls playsinline muted></video>`;
     } else {
-        inner.innerHTML = `<img src="${previewUrl}">`;
+        inner.innerHTML = `<img src="${escapeHtml(previewUrl)}" alt="Preview">`;
     }
+    input.value = '';
 }
 
 function clearQuickMedia() {
@@ -283,7 +330,6 @@ async function publishQuickPost() {
         await saveBlobToIDB(mediaKey, quickMedia.file);
         runtimeBlobUrls[mediaKey] = quickMedia.previewUrl;
 
-        // If PHP backend is connected, upload real file to server
         if (phpApiUrl) {
             const uploadedUrl = await uploadFileToPhp(quickMedia.file);
             if (uploadedUrl) mediaUrl = uploadedUrl;
@@ -316,8 +362,9 @@ async function publishQuickPost() {
 
 function setFeedFilter(filter, btn) {
     state.feedFilter = filter;
-    document.querySelectorAll('.filter-row .chip-btn').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
+    document.querySelectorAll('.filter-row .chip-btn').forEach(b => {
+        b.classList.toggle('active', b === btn || (!btn && b.textContent.toLowerCase().includes(filter)));
+    });
     renderFeed();
 }
 
@@ -336,13 +383,13 @@ async function renderFeed() {
         const src = await resolveMediaSrc(p);
         let mediaBlock = '';
         if (src && p.type === 'reel') {
-            mediaBlock = `<div class="post-media reel-frame"><video src="${src}" controls playsinline loop></video></div>`;
+            mediaBlock = `<div class="post-media reel-frame"><video src="${escapeHtml(src)}" controls playsinline loop></video></div>`;
         } else if (src && (p.type === 'photo' || p.type === 'post')) {
-            mediaBlock = `<div class="post-media"><img src="${src}" loading="lazy"></div>`;
+            mediaBlock = `<div class="post-media"><img src="${escapeHtml(src)}" alt="Post media" loading="lazy"></div>`;
         } else if (src && p.type === 'video') {
-            mediaBlock = `<div class="post-media"><video src="${src}" controls playsinline></video></div>`;
+            mediaBlock = `<div class="post-media"><video src="${escapeHtml(src)}" controls playsinline></video></div>`;
         } else if (p.presetGradient) {
-            mediaBlock = `<div class="post-media reel-frame" style="background:${p.presetGradient};height:260px;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;font-weight:700;font-size:1.1rem;">🎬 ${escapeHtml(p.caption)}</div>`;
+            mediaBlock = `<div class="post-media reel-frame" style="background:${escapeHtml(p.presetGradient)};height:260px;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;font-weight:700;font-size:1.1rem;">🎬 ${escapeHtml(p.caption)}</div>`;
         }
 
         const commentsHtml = (p.comments || []).map(c =>
@@ -368,16 +415,16 @@ async function renderFeed() {
                     <span>💬 ${(p.comments || []).length} Comments</span>
                 </div>
                 <div class="post-actions">
-                    <button class="action-btn ${p.liked ? 'liked' : ''}" onclick="toggleLike('${p.id}')">❤️ Like</button>
-                    <button class="action-btn" onclick="toggleComments('${p.id}')">💬 Comment</button>
-                    <button class="action-btn ${p.saved ? 'saved' : ''}" onclick="toggleSave('${p.id}')">🔖 Save</button>
-                    <button class="action-btn" onclick="sharePost('${p.id}')">↗ Share</button>
+                    <button type="button" class="action-btn ${p.liked ? 'liked' : ''}" onclick="toggleLike('${escapeHtml(p.id)}')">❤️ Like</button>
+                    <button type="button" class="action-btn" onclick="toggleComments('${escapeHtml(p.id)}')">💬 Comment</button>
+                    <button type="button" class="action-btn ${p.saved ? 'saved' : ''}" onclick="toggleSave('${escapeHtml(p.id)}')">🔖 Save</button>
+                    <button type="button" class="action-btn" onclick="sharePost('${escapeHtml(p.id)}')">↗ Share</button>
                 </div>
-                <div class="comments-area" id="comments-${p.id}">
+                <div class="comments-area" id="comments-${escapeHtml(p.id)}">
                     ${commentsHtml}
                     <div class="comment-form">
-                        <input type="text" class="comment-input" id="cinput-${p.id}" placeholder="Add a comment..." onkeydown="if(event.key==='Enter') addComment('${p.id}')">
-                        <button class="primary-btn" style="padding:6px 14px;" onclick="addComment('${p.id}')">Post</button>
+                        <input type="text" class="comment-input" id="cinput-${escapeHtml(p.id)}" placeholder="Add a comment..." onkeydown="if(event.key==='Enter') addComment('${escapeHtml(p.id)}')">
+                        <button type="button" class="primary-btn" style="padding:6px 14px;" onclick="addComment('${escapeHtml(p.id)}')">Post</button>
                     </div>
                 </div>
             </article>
@@ -391,7 +438,7 @@ function toggleLike(id) {
     const post = state.posts.find(p => p.id === id);
     if (!post) return;
     post.liked = !post.liked;
-    post.likes = (post.likes || 0) + (post.liked ? 1 : -1);
+    post.likes = Math.max(0, (post.likes || 0) + (post.liked ? 1 : -1));
     saveState();
     renderFeed();
 }
@@ -412,6 +459,7 @@ function toggleComments(id) {
 
 function addComment(id) {
     const input = document.getElementById('cinput-' + id);
+    if (!input) return;
     const text = input.value.trim();
     if (!text) return;
     const post = state.posts.find(p => p.id === id);
@@ -426,8 +474,10 @@ function addComment(id) {
     }, 30);
 }
 
-function sharePost(id) {
-    if (navigator.clipboard) navigator.clipboard.writeText(window.location.href);
+function sharePost() {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(window.location.href).catch(() => {});
+    }
     showToast('Post link copied to clipboard!');
 }
 
@@ -442,12 +492,25 @@ function openCreateModal(mode = 'post') {
     document.getElementById('modalTitleInput').value = '';
     document.getElementById('modalCaptionInput').value = '';
     document.getElementById('modalUrlInput').value = '';
+    const fileInput = document.getElementById('modalFileInput');
+    if (fileInput) fileInput.value = '';
     document.getElementById('modalPreviewBox').classList.remove('show');
+    document.getElementById('modalPreviewInner').innerHTML = '';
     document.getElementById('createModal').classList.add('open');
 }
 
+function clearModalMedia() {
+    modalFile = null;
+    modalPreviewUrl = '';
+    const fileInput = document.getElementById('modalFileInput');
+    if (fileInput) fileInput.value = '';
+    document.getElementById('modalPreviewBox').classList.remove('show');
+    document.getElementById('modalPreviewInner').innerHTML = '';
+}
+
 function closeModal(id) {
-    document.getElementById(id).classList.remove('open');
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('open');
 }
 
 function setCreateMode(mode) {
@@ -460,7 +523,8 @@ function setCreateMode(mode) {
 }
 
 function handleModalFile(e) {
-    const file = e.target.files[0];
+    const input = e && e.target;
+    const file = input && input.files && input.files[0];
     if (!file) return;
     modalFile = file;
     modalPreviewUrl = URL.createObjectURL(file);
@@ -468,10 +532,11 @@ function handleModalFile(e) {
     const inner = document.getElementById('modalPreviewInner');
     box.classList.add('show');
     if (file.type.startsWith('video/')) {
-        inner.innerHTML = `<video src="${modalPreviewUrl}" controls muted></video>`;
+        inner.innerHTML = `<video src="${escapeHtml(modalPreviewUrl)}" controls playsinline muted></video>`;
     } else {
-        inner.innerHTML = `<img src="${modalPreviewUrl}">`;
+        inner.innerHTML = `<img src="${escapeHtml(modalPreviewUrl)}" alt="Preview">`;
     }
+    input.value = '';
 }
 
 function handleModalUrlPreview() {
@@ -481,9 +546,9 @@ function handleModalUrlPreview() {
     const inner = document.getElementById('modalPreviewInner');
     box.classList.add('show');
     if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) {
-        inner.innerHTML = `<video src="${url}" controls muted></video>`;
+        inner.innerHTML = `<video src="${escapeHtml(url)}" controls playsinline muted></video>`;
     } else {
-        inner.innerHTML = `<img src="${url}" onerror="this.style.display='none'">`;
+        inner.innerHTML = `<img src="${escapeHtml(url)}" alt="Preview" onerror="this.style.display='none'">`;
     }
 }
 
@@ -584,7 +649,7 @@ function renderContacts() {
         const msgs = state.chats[c.id] || [];
         const last = msgs[msgs.length - 1];
         return `
-            <div class="contact-item ${c.id === state.activeChatId ? 'active' : ''}" onclick="openChatThread('${c.id}')">
+            <div class="contact-item ${c.id === state.activeChatId ? 'active' : ''}" onclick="openChatThread('${escapeHtml(c.id)}')">
                 <div class="avatar-circle">${escapeHtml(c.avatar)}</div>
                 <div class="contact-info">
                     <div class="contact-top">
@@ -598,8 +663,9 @@ function renderContacts() {
     }).join('');
 }
 
-function openChatThread(chatId) {
+function selectChatThread(chatId) {
     state.activeChatId = chatId;
+    saveState();
     const contact = state.contacts.find(c => c.id === chatId);
     if (contact) {
         document.getElementById('activeChatAvatar').textContent = contact.avatar;
@@ -610,6 +676,10 @@ function openChatThread(chatId) {
     }
     renderContacts();
     renderMessages();
+}
+
+function openChatThread(chatId) {
+    selectChatThread(chatId);
     document.getElementById('chats-view').classList.add('thread-open');
 }
 
@@ -619,6 +689,7 @@ function closeMobileChat() {
 
 async function renderMessages() {
     const feed = document.getElementById('messagesFeed');
+    if (!feed) return;
     const msgs = state.chats[state.activeChatId] || [];
     const ticks = state.profile.readReceipts ? '✓✓' : '✓';
 
@@ -628,7 +699,7 @@ async function renderMessages() {
         return `
             <div class="msg-bubble ${isOut ? 'out' : 'in'}">
                 ${!isOut ? `<div class="msg-sender">${escapeHtml(m.sender)}</div>` : ''}
-                ${imgSrc ? `<img src="${imgSrc}" style="max-width:220px;border-radius:8px;display:block;margin-bottom:6px;">` : ''}
+                ${imgSrc ? `<img src="${escapeHtml(imgSrc)}" alt="Chat image" style="max-width:220px;border-radius:8px;display:block;margin-bottom:6px;">` : ''}
                 ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
                 <div class="msg-meta">${escapeHtml(m.time)} ${isOut ? ticks : ''}</div>
             </div>
@@ -696,6 +767,7 @@ function sendChatMessage() {
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 out: false
             };
+            state.chats[state.activeChatId] = state.chats[state.activeChatId] || [];
             state.chats[state.activeChatId].push(reply);
             saveState();
             renderMessages();
@@ -705,12 +777,14 @@ function sendChatMessage() {
 }
 
 async function sendChatImage(e) {
-    const file = e.target.files[0];
+    const input = e && e.target;
+    const file = input && input.files && input.files[0];
     if (!file) return;
     const id = 'cimg_' + Date.now();
     const mediaKey = 'media_' + id;
+    const blobUrl = URL.createObjectURL(file);
     await saveBlobToIDB(mediaKey, file);
-    runtimeBlobUrls[mediaKey] = URL.createObjectURL(file);
+    runtimeBlobUrls[mediaKey] = blobUrl;
 
     const msg = {
         id,
@@ -725,6 +799,7 @@ async function sendChatImage(e) {
     saveState();
     renderMessages();
     renderContacts();
+    input.value = '';
 }
 
 function promptNewRoom() {
@@ -749,6 +824,7 @@ let playbackRate = 1;
 
 function startWatchCanvasLoop() {
     const canvas = document.getElementById('watchCanvas');
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
     function draw() {
         if (canvasPlaying && canvas.style.display !== 'none') {
@@ -789,7 +865,7 @@ function toggleCanvasPlay() {
     const vid = document.getElementById('watchVideoEl');
     const btn = document.getElementById('playPauseBtn');
     if (vid.style.display !== 'none') {
-        if (vid.paused) { vid.play(); btn.textContent = '⏸ Pause'; }
+        if (vid.paused) { vid.play().catch(() => {}); btn.textContent = '⏸ Pause'; }
         else { vid.pause(); btn.textContent = '▶ Play'; }
     } else {
         canvasPlaying = !canvasPlaying;
@@ -829,6 +905,7 @@ async function playWatchVideo(videoId) {
         canvasEl.style.display = 'none';
         videoEl.style.display = 'block';
         videoEl.src = src;
+        videoEl.playbackRate = playbackRate;
         videoEl.play().catch(() => {});
     } else {
         videoEl.pause();
@@ -841,12 +918,12 @@ async function playWatchVideo(videoId) {
 async function renderWatchSection() {
     const queue = document.getElementById('videoQueue');
     queue.innerHTML = state.videos.map(v => `
-        <div class="card" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:12px;" onclick="playWatchVideo('${v.id}')">
-            <div>
-                <h4 style="font-size:0.92rem;">${escapeHtml(v.title)}</h4>
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;padding:12px;" onclick="playWatchVideo('${escapeHtml(v.id)}')">
+            <div style="min-width:0;">
+                <h4 style="font-size:0.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(v.title)}</h4>
                 <span style="font-size:0.78rem;color:var(--text-secondary);">${escapeHtml(v.channel)} • ${escapeHtml(v.views)}</span>
             </div>
-            <button class="chip-btn">▶ Play</button>
+            <button type="button" class="chip-btn" style="flex-shrink:0;">▶ Play</button>
         </div>
     `).join('');
 
@@ -855,8 +932,8 @@ async function renderWatchSection() {
     const reelCards = await Promise.all(reels.map(async r => {
         const src = await resolveMediaSrc(r);
         return `
-            <div class="reel-mini-card" style="background:${r.presetGradient || 'linear-gradient(135deg,#1e293b,#0f172a)'};" onclick="switchView('feed');setFeedFilter('reel');">
-                ${src ? `<video src="${src}" muted loop onmouseover="this.play()" onmouseout="this.pause()"></video>` : ''}
+            <div class="reel-mini-card" style="background:${escapeHtml(r.presetGradient || 'linear-gradient(135deg,#1e293b,#0f172a)')};" onclick="switchView('feed');setFeedFilter('reel');">
+                ${src ? `<video src="${escapeHtml(src)}" playsinline muted loop onmouseover="this.play().catch(()=>{})" onmouseout="this.pause()"></video>` : ''}
                 <div class="reel-mini-overlay">
                     <strong style="font-size:0.8rem;display:block;">${escapeHtml(r.author)}</strong>
                     <span style="font-size:0.72rem;color:#cbd5e1;">${escapeHtml((r.caption || 'Watch Reel').slice(0, 36))}</span>
@@ -882,12 +959,12 @@ function renderStudioStats() {
     const list = document.getElementById('myUploadsList');
     const myPosts = state.posts.filter(p => p.author === state.profile.name);
     list.innerHTML = myPosts.map(p => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg-elevated);border-radius:10px;">
-            <div>
-                <strong style="font-size:0.88rem;">[${p.type.toUpperCase()}] ${escapeHtml((p.caption || 'Media Upload').slice(0, 42))}</strong>
-                <div style="font-size:0.75rem;color:var(--text-secondary);">${p.likes} likes • ${(p.comments || []).length} comments</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;background:var(--bg-elevated);border-radius:10px;">
+            <div style="min-width:0;">
+                <strong style="font-size:0.88rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">[${escapeHtml(p.type.toUpperCase())}] ${escapeHtml((p.caption || 'Media Upload').slice(0, 42))}</strong>
+                <div style="font-size:0.75rem;color:var(--text-secondary);">${p.likes || 0} likes • ${(p.comments || []).length} comments</div>
             </div>
-            <button class="chip-btn" style="color:var(--danger);" onclick="deletePost('${p.id}')">Delete</button>
+            <button type="button" class="chip-btn" style="color:var(--danger);flex-shrink:0;" onclick="deletePost('${escapeHtml(p.id)}')">Delete</button>
         </div>
     `).join('') || '<p style="color:var(--text-secondary);font-size:0.85rem;">You have not published any posts yet.</p>';
 }
@@ -940,19 +1017,21 @@ function exportBackup() {
 }
 
 function importBackup(e) {
-    const file = e.target.files[0];
+    const input = e && e.target;
+    const file = input && input.files && input.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
         try {
-            state = JSON.parse(reader.result);
-            saveState();
+            JSON.parse(reader.result);
+            localStorage.setItem('byeapp_v3_state', reader.result);
             location.reload();
         } catch (err) {
             showToast('Invalid backup file');
         }
     };
     reader.readAsText(file);
+    input.value = '';
 }
 
 function resetAllData() {
@@ -979,7 +1058,6 @@ function connectBackendSync(savedUrl) {
     document.getElementById('syncDot').classList.add('live');
 
     if (url.endsWith('.php')) {
-        // Connect to PHP Backend (api.php)
         phpApiUrl = url;
         firebaseDb = null;
         document.getElementById('syncStatusText').textContent = 'PHP Live';
@@ -991,10 +1069,13 @@ function connectBackendSync(savedUrl) {
             showToast('Connected to PHP Backend!');
         }
     } else {
-        // Connect to Firebase Realtime Database
         phpApiUrl = '';
         if (phpPollTimer) clearInterval(phpPollTimer);
         try {
+            if (!window.firebase || !firebase.apps) {
+                showToast('Firebase SDK not loaded');
+                return;
+            }
             if (!firebase.apps.length) {
                 firebase.initializeApp({ databaseURL: url });
             }
@@ -1100,7 +1181,8 @@ function disconnectCloud() {
 }
 
 function getInitials(name) {
-    return (name || 'U').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+    const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
+    return parts.map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'U';
 }
 
 function escapeHtml(str) {
@@ -1121,10 +1203,10 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     loadSettingsUI();
     renderStories();
-    renderFeed();
+    await renderFeed();
     renderContacts();
-    openChatThread(state.activeChatId);
-    renderWatchSection();
+    selectChatThread(state.activeChatId);
+    await renderWatchSection();
     renderStudioStats();
     startWatchCanvasLoop();
 
