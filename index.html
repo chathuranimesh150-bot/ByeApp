@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ByeApp — Live Social Super-App</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Firebase Compat SDKs for Instant Cloud Sync when deployed on GitHub Pages -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+
+<!-- App PIN Lock Screen -->
+<div id="lockScreen">
+    <div class="brand-badge" style="width:54px;height:54px;font-size:1.5rem;margin-bottom:12px;">B</div>
+    <h2>ByeApp Locked</h2>
+    <p style="color:var(--text-secondary);font-size:0.88rem;margin-top:6px;">Enter your 4-digit security PIN to unlock</p>
+    <input type="password" id="unlockPinInput" class="pin-input" maxlength="4" placeholder="••••" inputmode="numeric">
+    <button class="primary-btn" onclick="attemptUnlock()">Unlock App</button>
+    <p id="pinErrorMsg" style="color:var(--danger);font-size:0.8rem;margin-top:10px;"></p>
+</div>
+
+<!-- Top Navigation Bar -->
+<header class="top-bar">
+    <div class="brand">
+        <div class="brand-badge">B</div>
+        <span>ByeApp</span>
+    </div>
+
+    <div class="sync-pill" onclick="openCloudModal()" title="Configure Live Multi-User Cloud Sync">
+        <span class="sync-dot" id="syncDot"></span>
+        <span id="syncStatusText">Local Mode</span>
+    </div>
+
+    <div class="top-actions">
+        <button class="btn-create-global" onclick="openCreateModal('post')">
+            <span>+</span> Create
+        </button>
+    </div>
+</header>
+
+<!-- Main App Container -->
+<div class="app-body">
+    <!-- Desktop Sidebar -->
+    <nav class="side-nav">
+        <button class="nav-btn active" data-view="feed" onclick="switchView('feed')">
+            <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+            Feed & Stories
+        </button>
+        <button class="nav-btn" data-view="chats" onclick="switchView('chats')">
+            <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+            Chats & DMs
+        </button>
+        <button class="nav-btn" data-view="watch" onclick="switchView('watch')">
+            <svg viewBox="0 0 24 24"><path d="M10 16.5l6-4.5-6-4.5v9zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg>
+            Watch & Reels
+        </button>
+        <button class="nav-btn" data-view="pulse" onclick="switchView('pulse')">
+            <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+            Profile & Studio
+        </button>
+        <button class="nav-btn" data-view="settings" onclick="switchView('settings')">
+            <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+            Settings
+        </button>
+    </nav>
+
+    <!-- Views -->
+    <div class="views-wrapper">
+
+        <!-- 1. FEED VIEW -->
+        <section class="view-pane active" id="feed-view">
+            <div class="content-column">
+                <div class="stories-strip" id="storiesStrip"></div>
+
+                <div class="card composer-box">
+                    <div class="composer-row">
+                        <div class="avatar-circle" id="composerAvatar">CN</div>
+                        <textarea class="composer-textarea" id="quickPostText" placeholder="What's happening? Share a post, photo, or reel..."></textarea>
+                    </div>
+                    <div class="preview-banner" id="quickPreviewBox">
+                        <button class="remove-preview" onclick="clearQuickMedia()">✕</button>
+                        <div id="quickPreviewInner"></div>
+                    </div>
+                    <div class="composer-actions">
+                        <div class="media-btns">
+                            <label class="chip-btn">
+                                📷 Photo
+                                <input type="file" accept="image/*" hidden onchange="handleQuickFile(event, 'photo')">
+                            </label>
+                            <label class="chip-btn">
+                                🎬 Reel (9:16)
+                                <input type="file" accept="video/*" hidden onchange="handleQuickFile(event, 'reel')">
+                            </label>
+                            <button class="chip-btn" onclick="openCreateModal('video')">📺 Long Video</button>
+                        </div>
+                        <button class="primary-btn" onclick="publishQuickPost()">Publish</button>
+                    </div>
+                </div>
+
+                <div class="filter-row">
+                    <button class="chip-btn active" onclick="setFeedFilter('all', this)">All Updates</button>
+                    <button class="chip-btn" onclick="setFeedFilter('post', this)">Posts</button>
+                    <button class="chip-btn" onclick="setFeedFilter('photo', this)">Photos</button>
+                    <button class="chip-btn" onclick="setFeedFilter('reel', this)">Reels</button>
+                    <button class="chip-btn" onclick="setFeedFilter('saved', this)">Saved</button>
+                </div>
+
+                <div id="feedStream" style="display:flex;flex-direction:column;gap:14px;"></div>
+            </div>
+        </section>
+
+        <!-- 2. CHATS VIEW -->
+        <section class="view-pane" id="chats-view">
+            <div class="chat-sidebar">
+                <div class="chat-search-wrap" style="display:flex;gap:8px;">
+                    <input type="text" class="input-field" id="chatSearchInput" placeholder="Search people or rooms..." oninput="renderContacts()">
+                    <button class="primary-btn" style="padding:0 12px;" onclick="promptNewRoom()" title="New Chat / Room">+</button>
+                </div>
+                <div class="contact-list" id="contactList"></div>
+            </div>
+
+            <div class="chat-thread">
+                <div class="thread-header">
+                    <button class="mobile-back" onclick="closeMobileChat()">←</button>
+                    <div class="avatar-circle" id="activeChatAvatar" style="width:36px;height:36px;font-size:0.85rem;">GC</div>
+                    <div style="flex:1;">
+                        <h4 id="activeChatName" style="font-size:0.95rem;">Global Community Room</h4>
+                        <span id="activeChatSub" style="font-size:0.75rem;color:var(--accent-secondary);">Live Sync Ready • End-to-End UI</span>
+                    </div>
+                </div>
+
+                <div class="messages-feed" id="messagesFeed"></div>
+
+                <div class="chat-bar">
+                    <label class="chip-btn" style="padding:8px 10px;" title="Send Photo">
+                        📎
+                        <input type="file" accept="image/*" hidden onchange="sendChatImage(event)">
+                    </label>
+                    <input type="text" class="input-field" id="chatMsgInput" placeholder="Write a message..." onkeydown="handleChatKey(event)">
+                    <button class="primary-btn" onclick="sendChatMessage()">Send</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. WATCH VIEW -->
+        <section class="view-pane" id="watch-view">
+            <div class="content-column">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <h3>ByeApp Watch</h3>
+                    <div style="display:flex;gap:8px;">
+                        <button class="chip-btn" onclick="openCreateModal('reel')">+ Upload Reel</button>
+                        <button class="primary-btn" onclick="openCreateModal('video')">+ Upload Video</button>
+                    </div>
+                </div>
+
+                <div class="watch-player-card">
+                    <div class="video-stage" id="watchStage">
+                        <canvas id="watchCanvas" width="640" height="360"></canvas>
+                        <video id="watchVideoEl" controls style="display:none;"></video>
+                    </div>
+                    <div class="player-controls">
+                        <div style="display:flex;justify-content:space-between;align-items:start;gap:10px;">
+                            <div>
+                                <h3 id="watchTitle" style="font-size:1.05rem;">Sri Lanka Coastal Drone & Tech Vlog 4K</h3>
+                                <p id="watchMeta" style="font-size:0.8rem;color:var(--text-secondary);margin-top:3px;">Chathura Creator • 12.4K views</p>
+                            </div>
+                            <button class="chip-btn" id="subBtn" onclick="toggleSubscribe()">Subscribe</button>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="canvasControlsRow">
+                            <button class="chip-btn" onclick="toggleCanvasPlay()" id="playPauseBtn">⏸ Pause</button>
+                            <button class="chip-btn" onclick="cyclePlaybackRate()" id="speedBtn">Speed: 1x</button>
+                            <button class="chip-btn" onclick="likeActiveVideo()">❤️ Like Video</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 style="margin-bottom:10px;font-size:0.95rem;">Short Reels (9:16)</h4>
+                    <div class="reels-shelf" id="reelsShelf"></div>
+                </div>
+
+                <div>
+                    <h4 style="margin-bottom:10px;font-size:0.95rem;">Up Next Videos</h4>
+                    <div id="videoQueue" style="display:flex;flex-direction:column;gap:10px;"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. PROFILE & CREATOR STUDIO -->
+        <section class="view-pane" id="pulse-view">
+            <div class="content-column">
+                <div class="card" style="text-align:center;">
+                    <div class="avatar-circle" id="profileBigAvatar" style="width:74px;height:74px;font-size:1.6rem;margin:0 auto 12px;">CN</div>
+                    <h2 id="profileDisplayName">Chathura Nimesh</h2>
+                    <p id="profileHandle" style="color:var(--accent);font-size:0.85rem;margin-top:2px;">@chathura.dev</p>
+                    <p id="profileBio" style="color:var(--text-secondary);font-size:0.88rem;margin:10px auto;max-width:420px;">Web Developer & Content Creator • Building next-gen social experiences.</p>
+                    <button class="chip-btn" onclick="switchView('settings')">Edit Profile & Preferences</button>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <h3 id="statPosts">0</h3>
+                        <span>Posts & Reels</span>
+                    </div>
+                    <div class="stat-box">
+                        <h3 id="statVideos">0</h3>
+                        <span>Watch Videos</span>
+                    </div>
+                    <div class="stat-box">
+                        <h3 id="statSaved">0</h3>
+                        <span>Saved Items</span>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                        <h4>My Creator Uploads</h4>
+                        <button class="primary-btn" onclick="openCreateModal('post')">+ New Upload</button>
+                    </div>
+                    <div id="myUploadsList" style="display:flex;flex-direction:column;gap:10px;"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. UNIFIED SETTINGS VIEW -->
+        <section class="view-pane" id="settings-view">
+            <div class="content-column">
+                <h2>Settings & Control Center</h2>
+
+                <div class="card" style="border-color:var(--accent);">
+                    <h3 style="color:var(--accent);margin-bottom:6px;">🌐 Live Multi-User Cloud / PHP Sync</h3>
+                    <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:12px;">
+                        GitHub Pages සඳහා Firebase Realtime Database URL එක හෝ PHP Server එකකට upload කරන්නේ නම් <code>api.php</code> endpoint එක connect කරන්න.
+                    </p>
+                    <button class="primary-btn" onclick="openCloudModal()">Configure Sync Backend</button>
+                </div>
+
+                <div class="card">
+                    <h4 style="margin-bottom:10px;">Account & Profile</h4>
+                    <div style="display:flex;flex-direction:column;gap:10px;">
+                        <input type="text" class="input-field" id="setDisplayName" placeholder="Display Name">
+                        <input type="text" class="input-field" id="setHandle" placeholder="@username">
+                        <input type="text" class="input-field" id="setBio" placeholder="Short Bio">
+                        <button class="primary-btn" style="align-self:flex-start;" onclick="saveProfileSettings()">Save Profile</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h4 style="margin-bottom:10px;">Theme & Appearance</h4>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        <button class="chip-btn" onclick="setTheme('cyan')">Cyber Cyan</button>
+                        <button class="chip-btn" onclick="setTheme('emerald')">WhatsApp Emerald</button>
+                        <button class="chip-btn" onclick="setTheme('rose')">Insta Rose</button>
+                        <button class="chip-btn" onclick="setTheme('violet')">Royal Violet</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h4 style="margin-bottom:6px;">Privacy, Chats & Feed Controls</h4>
+                    <div class="setting-row">
+                        <div class="setting-text">
+                            <h4>Private Account Mode</h4>
+                            <p>Only approved followers can see your posts & stories</p>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="togglePrivate" onchange="saveToggles()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-text">
+                            <h4>Read Receipts (Blue Ticks)</h4>
+                            <p>Show when you have read incoming messages</p>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="toggleReceipts" checked onchange="saveToggles()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-text">
+                            <h4>Enter Key Sends Message</h4>
+                            <p>Press Enter on keyboard to send chat messages immediately</p>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="toggleEnterSend" checked onchange="saveToggles()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-text">
+                            <h4>App Security PIN Lock</h4>
+                            <p>Require a 4-digit PIN when opening ByeApp</p>
+                        </div>
+                        <div style="display:flex;gap:6px;align-items:center;">
+                            <input type="password" id="setPinInput" class="input-field" style="width:90px;padding:6px 10px;text-align:center;" maxlength="4" placeholder="PIN">
+                            <button class="chip-btn" onclick="savePinLock()">Set</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h4 style="margin-bottom:10px;">Storage, Backup & Export</h4>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        <button class="chip-btn" onclick="exportBackup()">⬇ Export JSON Backup</button>
+                        <label class="chip-btn">
+                            ⬆ Import Backup
+                            <input type="file" accept=".json" hidden onchange="importBackup(event)">
+                        </label>
+                        <button class="chip-btn" style="color:var(--danger);border-color:var(--danger);" onclick="resetAllData()">Reset Demo Data</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+</div>
+
+<!-- Bottom Mobile Navigation -->
+<nav class="bottom-nav">
+    <button class="bottom-btn active" data-view="feed" onclick="switchView('feed')">
+        <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        Feed
+    </button>
+    <button class="bottom-btn" data-view="chats" onclick="switchView('chats')">
+        <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+        Chats
+    </button>
+    <button class="bottom-btn" data-view="watch" onclick="switchView('watch')">
+        <svg viewBox="0 0 24 24"><path d="M10 16.5l6-4.5-6-4.5v9zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg>
+        Watch
+    </button>
+    <button class="bottom-btn" data-view="pulse" onclick="switchView('pulse')">
+        <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        Studio
+    </button>
+    <button class="bottom-btn" data-view="settings" onclick="switchView('settings')">
+        <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+        Settings
+    </button>
+</nav>
+
+<!-- Create / Upload Studio Modal -->
+<div class="modal-backdrop" id="createModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>Creator Upload Studio</h3>
+            <button class="chip-btn" onclick="closeModal('createModal')">✕</button>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="chip-btn active" id="modePostBtn" onclick="setCreateMode('post')">Post / Photo</button>
+            <button class="chip-btn" id="modeReelBtn" onclick="setCreateMode('reel')">Reel (9:16)</button>
+            <button class="chip-btn" id="modeVideoBtn" onclick="setCreateMode('video')">Long Video (16:9)</button>
+            <button class="chip-btn" id="modeStoryBtn" onclick="setCreateMode('story')">24h Story</button>
+        </div>
+
+        <input type="text" class="input-field" id="modalTitleInput" placeholder="Video / Reel Title (optional for posts)">
+        <textarea class="composer-textarea" id="modalCaptionInput" placeholder="Write caption or description..."></textarea>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+            <label class="chip-btn" style="justify-content:center;padding:12px;">
+                📁 Select Image or Video File from Device
+                <input type="file" id="modalFileInput" accept="image/*,video/*" hidden onchange="handleModalFile(event)">
+            </label>
+            <input type="url" class="input-field" id="modalUrlInput" placeholder="Or paste public Image / MP4 Video URL" oninput="handleModalUrlPreview()">
+        </div>
+
+        <div class="preview-banner" id="modalPreviewBox">
+            <div id="modalPreviewInner"></div>
+        </div>
+
+        <button class="primary-btn" style="width:100%;padding:12px;" onclick="submitCreatorModal()">Publish Now</button>
+    </div>
+</div>
+
+<!-- Story Viewer Modal -->
+<div class="modal-backdrop" id="storyViewerModal">
+    <div class="modal-box" style="background:#05080c;text-align:center;">
+        <div class="modal-header">
+            <h4 id="storyViewerAuthor">Story</h4>
+            <button class="chip-btn" onclick="closeModal('storyViewerModal')">✕</button>
+        </div>
+        <div id="storyViewerContent" style="min-height:280px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:16px;border-radius:12px;background:linear-gradient(135deg,#0f172a,#1e293b);"></div>
+    </div>
+</div>
+
+<!-- Backend Sync Modal (Firebase or PHP API) -->
+<div class="modal-backdrop" id="cloudModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>🌐 Live Backend Sync</h3>
+            <button class="chip-btn" onclick="closeModal('cloudModal')">✕</button>
+        </div>
+        <p style="font-size:0.84rem;color:var(--text-secondary);line-height:1.45;">
+            1. <strong>GitHub Pages:</strong> Firebase Realtime Database URL (<code>https://...firebaseio.com</code>) දාන්න.<br>
+            2. <strong>PHP Hosting:</strong> ඔයාගේ <code>api.php</code> URL එක (<code>https://yourdomain.com/api.php</code>) දාන්න.
+        </p>
+        <input type="url" class="input-field" id="firebaseDbUrlInput" placeholder="Firebase URL or https://yourdomain.com/api.php">
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button class="chip-btn" onclick="disconnectCloud()">Local Mode</button>
+            <button class="primary-btn" onclick="connectBackendSync()">Connect</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toastEl">Saved!</div>
+
+<script src="app.js"></script>
+</body>
+</html>
