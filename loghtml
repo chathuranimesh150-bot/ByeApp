@@ -1,0 +1,1928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ByeApp — Login &amp; Sign Up</title>
+    <!-- Firebase SDKs: App, Auth (for Google account picker), and Realtime Database -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <style>
+        :root {
+            --bg-main: #070c14;
+            --bg-card: rgba(18, 28, 42, 0.88);
+            --border-subtle: rgba(255, 255, 255, 0.14);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent: #00e5ff;
+            --accent-glow: rgba(0, 229, 255, 0.32);
+            --accent-secondary: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --radius-lg: 24px;
+            --radius-md: 14px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            min-height: 100%;
+            min-height: 100dvh;
+            background: radial-gradient(circle at 50% 20%, #153052 0%, #09111d 55%, #050910 100%);
+            color: var(--text-primary);
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animated Floating Emoji Background */
+        .emoji-bg {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .floating-emoji {
+            position: absolute;
+            bottom: -70px;
+            font-size: var(--size, 30px);
+            opacity: var(--opacity, 0.28);
+            animation: floatUp var(--duration, 15s) linear var(--delay, 0s) infinite;
+            user-select: none;
+            filter: drop-shadow(0 4px 12px rgba(0, 229, 255, 0.15));
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(0) translateX(0) rotate(0deg) scale(0.9);
+            }
+            50% {
+                transform: translateY(-55vh) translateX(var(--drift, 28px)) rotate(180deg) scale(1.08);
+            }
+            100% {
+                transform: translateY(-118vh) translateX(calc(var(--drift, 28px) * -0.6)) rotate(360deg) scale(0.92);
+            }
+        }
+
+        .top-bar {
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 18px;
+            position: relative;
+            z-index: 5;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 900;
+            font-size: 1.2rem;
+            letter-spacing: -0.3px;
+        }
+
+        .brand-badge {
+            width: 36px;
+            height: 36px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent), #3b82f6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #041019;
+            font-weight: 900;
+            box-shadow: 0 0 18px var(--accent-glow);
+        }
+
+        .sync-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.74rem;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            backdrop-filter: blur(10px);
+        }
+
+        .sync-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--warning);
+        }
+
+        .sync-dot.live {
+            background: var(--accent-secondary);
+            box-shadow: 0 0 8px var(--accent-secondary);
+        }
+
+        .auth-wrapper {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .auth-card {
+            width: 100%;
+            max-width: 430px;
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 26px 22px;
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            text-align: center;
+        }
+
+        .app-logo-hero {
+            width: 62px;
+            height: 62px;
+            margin: 0 auto;
+            border-radius: 20px;
+            background: linear-gradient(135deg, #00e5ff, #2563eb);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.9rem;
+            box-shadow: 0 10px 30px rgba(0, 229, 255, 0.35);
+        }
+
+        .auth-hero h1 {
+            font-size: 1.6rem;
+            font-weight: 900;
+            margin-top: 10px;
+            letter-spacing: -0.4px;
+        }
+
+        .auth-hero p {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 5px;
+            line-height: 1.45;
+        }
+
+        .field-group {
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            position: relative;
+        }
+
+        .field-label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 4px;
+        }
+
+        .field-label-row label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+        }
+
+        .req-badge {
+            font-size: 0.68rem;
+            font-weight: 800;
+            color: var(--accent);
+            background: rgba(0, 229, 255, 0.12);
+            border: 1px solid rgba(0, 229, 255, 0.25);
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .input-field {
+            width: 100%;
+            background: rgba(10, 16, 26, 0.88);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+            color: var(--text-primary);
+            font-size: 0.92rem;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .input-field:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.12);
+        }
+
+        /* Mandatory Phone + National Flag Selector */
+        .phone-composite {
+            display: flex;
+            align-items: stretch;
+            background: rgba(10, 16, 26, 0.88);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            transition: border-color 0.2s, box-shadow 0.2s;
+            overflow: hidden;
+        }
+
+        .phone-composite:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.14);
+        }
+
+        .phone-composite.invalid {
+            border-color: var(--danger);
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
+            animation: shake 0.35s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .country-trigger {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: none;
+            border-right: 1px solid var(--border-subtle);
+            padding: 0 12px;
+            color: var(--text-primary);
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.88rem;
+            min-height: 48px;
+            flex-shrink: 0;
+            transition: background 0.15s;
+        }
+
+        .country-trigger:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .flag-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 20px;
+            border-radius: 4px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+            flex-shrink: 0;
+            font-size: 1.15rem;
+            line-height: 1;
+        }
+
+        .flag-badge img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .calling-code-pill {
+            color: var(--accent);
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .chevron-icon {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+        }
+
+        .phone-number-input {
+            flex: 1;
+            min-width: 0;
+            background: transparent;
+            border: none;
+            padding: 12px 14px;
+            color: var(--text-primary);
+            font-size: 0.96rem;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            outline: none;
+        }
+
+        .phone-number-input::placeholder {
+            color: rgba(148, 163, 184, 0.6);
+            font-weight: 400;
+        }
+
+        .country-detected-hint {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.74rem;
+            color: var(--text-secondary);
+            padding: 0 4px;
+        }
+
+        .country-detected-hint strong {
+            color: var(--text-primary);
+            font-weight: 700;
+        }
+
+        /* Searchable Country Dropdown */
+        .country-dropdown {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            background: #0d1624;
+            border: 1px solid rgba(0, 229, 255, 0.3);
+            border-radius: 16px;
+            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.85);
+            z-index: 40;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .country-dropdown.open {
+            display: flex;
+        }
+
+        .country-search-box {
+            padding: 10px;
+            border-bottom: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .country-search-input {
+            width: 100%;
+            background: rgba(7, 12, 20, 0.95);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 9px 12px;
+            color: var(--text-primary);
+            font-size: 0.85rem;
+            outline: none;
+        }
+
+        .country-search-input:focus {
+            border-color: var(--accent);
+        }
+
+        .country-list {
+            max-height: 230px;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
+        .country-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .country-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+        }
+
+        .country-option {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            color: var(--text-primary);
+            cursor: pointer;
+            text-align: left;
+            font-size: 0.85rem;
+            transition: background 0.12s;
+        }
+
+        .country-option:hover, .country-option.selected {
+            background: rgba(0, 229, 255, 0.12);
+        }
+
+        .country-option-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .country-option-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 600;
+        }
+
+        .country-option-code {
+            color: var(--accent);
+            font-weight: 800;
+            font-size: 0.82rem;
+            flex-shrink: 0;
+        }
+
+        .social-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            margin-top: 2px;
+        }
+
+        .social-btn {
+            width: 100%;
+            border: none;
+            border-radius: var(--radius-md);
+            padding: 14px 18px;
+            font-size: 0.95rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.15s ease;
+        }
+
+        .social-btn:active {
+            transform: scale(0.98);
+        }
+
+        .social-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .social-btn.google {
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 8px 24px rgba(255, 255, 255, 0.16);
+        }
+
+        .social-btn.google:hover {
+            box-shadow: 0 10px 28px rgba(255, 255, 255, 0.26);
+        }
+
+        .social-btn.facebook {
+            background: #1877f2;
+            color: #ffffff;
+            box-shadow: 0 8px 24px rgba(24, 119, 242, 0.35);
+        }
+
+        .social-btn.facebook:hover {
+            box-shadow: 0 10px 28px rgba(24, 119, 242, 0.5);
+        }
+
+        .status-msg {
+            font-size: 0.83rem;
+            min-height: 20px;
+            font-weight: 600;
+            line-height: 1.4;
+        }
+
+        .status-msg.error { color: var(--danger); }
+        .status-msg.success { color: var(--accent-secondary); }
+        .status-msg.info { color: var(--accent); }
+
+        .footer-note {
+            font-size: 0.73rem;
+            color: var(--text-secondary);
+        }
+
+        /* Google "Choose an account" Modal */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(3, 7, 14, 0.78);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 100;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+            animation: fadeIn 0.18s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .google-picker-card {
+            width: 100%;
+            max-width: 410px;
+            background: #ffffff;
+            color: #1f2937;
+            border-radius: 24px;
+            box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .gp-header {
+            padding: 22px 24px 14px;
+            text-align: center;
+            border-bottom: 1px solid #e5e7eb;
+            position: relative;
+        }
+
+        .gp-close {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: none;
+            background: #f3f4f6;
+            color: #4b5563;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .gp-close:hover {
+            background: #e5e7eb;
+        }
+
+        .gp-brand-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #4b5563;
+            margin-bottom: 10px;
+        }
+
+        .gp-header h2 {
+            font-size: 1.32rem;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .gp-header p {
+            font-size: 0.84rem;
+            color: #4b5563;
+            margin-top: 4px;
+        }
+
+        .gp-phone-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 10px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1d4ed8;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+
+        .gp-account-list {
+            max-height: 250px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .gp-account-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 13px 22px;
+            background: #ffffff;
+            border: none;
+            border-bottom: 1px solid #f3f4f6;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.14s;
+        }
+
+        .gp-account-item:hover {
+            background: #f8fafc;
+        }
+
+        .gp-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2563eb, #06b6d4);
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .gp-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .gp-account-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .gp-account-name {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #111827;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .gp-account-email {
+            font-size: 0.8rem;
+            color: #4b5563;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .gp-source-tag {
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: #f3f4f6;
+            color: #374151;
+            flex-shrink: 0;
+        }
+
+        .gp-actions {
+            padding: 14px 20px 20px;
+            background: #f9fafb;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .gp-browser-popup-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            border: 1px solid #d1d5db;
+            background: #ffffff;
+            color: #111827;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .gp-browser-popup-btn:hover {
+            background: #f3f4f6;
+            border-color: #9ca3af;
+        }
+
+        .gp-other-form {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-top: 6px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .gp-other-label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #4b5563;
+        }
+
+        .gp-other-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .gp-other-input {
+            flex: 1;
+            min-width: 0;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #d1d5db;
+            font-size: 0.86rem;
+            color: #111827;
+            outline: none;
+        }
+
+        .gp-other-input:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+
+        .gp-other-submit {
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: none;
+            background: #1a73e8;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .gp-other-submit:hover {
+            background: #1557b0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Animated Emoji Background -->
+    <div class="emoji-bg" id="emojiBg" aria-hidden="true"></div>
+
+    <header class="top-bar">
+        <div class="brand">
+            <div class="brand-badge">B</div>
+            <span>ByeApp</span>
+        </div>
+
+        <div class="sync-pill">
+            <span class="sync-dot" id="dbDot"></span>
+            <span id="dbStatusText">Connecting...</span>
+        </div>
+    </header>
+
+    <main class="auth-wrapper">
+        <section class="auth-card">
+            <div class="auth-hero">
+                <div class="app-logo-hero">🚀</div>
+                <h1>ByeApp ✨</h1>
+                <p>Enter your phone number &amp; choose your Google account to save in ByeApp Settings</p>
+            </div>
+
+            <!-- Optional Display Name -->
+            <div class="field-group">
+                <div class="field-label-row">
+                    <label for="displayNameInput">Your Name (Optional)</label>
+                </div>
+                <input type="text" id="displayNameInput" class="input-field" placeholder="Enter your name or leave blank..." maxlength="60">
+            </div>
+
+            <!-- Mandatory Phone Number + Country Flag Selector -->
+            <div class="field-group" id="phoneFieldGroup">
+                <div class="field-label-row">
+                    <label for="phoneNumberInput">Phone Number</label>
+                    <span class="req-badge">Mandatory *</span>
+                </div>
+
+                <div class="phone-composite" id="phoneComposite">
+                    <button type="button" class="country-trigger" id="countryTriggerBtn" aria-haspopup="listbox" aria-expanded="false">
+                        <span class="flag-badge" id="selectedFlagBadge">🇱🇰</span>
+                        <span class="calling-code-pill" id="selectedCallingCode">+94</span>
+                        <span class="chevron-icon">▼</span>
+                    </button>
+                    <input
+                        type="tel"
+                        id="phoneNumberInput"
+                        class="phone-number-input"
+                        placeholder="77 123 4567 (or type +94...)"
+                        autocomplete="tel"
+                        required
+                    >
+                </div>
+
+                <div class="country-detected-hint">
+                    <span>Country: <strong id="selectedCountryName">Sri Lanka</strong> (<span id="selectedCountryIso">LK</span>)</span>
+                    <span id="phoneDigitCounter">Required</span>
+                </div>
+
+                <!-- Searchable 239-Country Dropdown -->
+                <div class="country-dropdown" id="countryDropdown" role="listbox">
+                    <div class="country-search-box">
+                        <input
+                            type="text"
+                            id="countrySearchInput"
+                            class="country-search-input"
+                            placeholder="Search country name or calling code (+94, +1, +44)..."
+                            autocomplete="off"
+                        >
+                    </div>
+                    <div class="country-list" id="countryListContainer"></div>
+                </div>
+            </div>
+
+            <!-- Social Auth Buttons -->
+            <div class="social-buttons">
+                <button type="button" class="social-btn google" id="googleBtn" onclick="handleGoogleButtonClick()">
+                    <svg width="20" height="20" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.5-1.14 2.77-2.4 3.62v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.87z"/>
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.26v3.1C3.23 21.3 7.28 24 12 24z"/>
+                        <path fill="#FBBC05" d="M5.28 14.28c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.62H1.26C.46 8.22 0 10.05 0 12s.46 3.78 1.26 5.38l4.02-3.1z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.28 0 3.23 2.7 1.26 6.62l4.02 3.1c.95-2.85 3.6-4.97 6.72-4.97z"/>
+                    </svg>
+                    <span>Continue with Google Account</span>
+                </button>
+
+                <button type="button" class="social-btn facebook" id="facebookBtn" onclick="handleFacebookSignUp()">
+                    <svg width="20" height="20" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="12" fill="#FFFFFF"/>
+                        <path fill="#1877F2" d="M15.12 13.44l.4-2.6h-2.5V9.15c0-.71.35-1.41 1.47-1.41h1.14V5.53s-1.03-.18-2.02-.18c-2.06 0-3.41 1.25-3.41 3.51v1.98H7.7v2.6h2.29v6.29h2.83v-6.29h2.3z"/>
+                    </svg>
+                    <span>Continue with Facebook Account</span>
+                </button>
+            </div>
+
+            <div class="status-msg" id="authStatusMsg"></div>
+            <p class="footer-note">Login &amp; phone details auto-save to ByeApp Settings before opening ByeApp 🚀</p>
+        </section>
+    </main>
+
+    <!-- Google "Choose an account" Modal -->
+    <div class="modal-backdrop" id="googleAccountModal" role="dialog" aria-modal="true" aria-labelledby="gpModalTitle">
+        <div class="google-picker-card">
+            <div class="gp-header">
+                <button type="button" class="gp-close" onclick="closeGoogleAccountModal()" aria-label="Close">✕</button>
+                <div class="gp-brand-row">
+                    <svg width="18" height="18" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.5-1.14 2.77-2.4 3.62v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.87z"/>
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.26v3.1C3.23 21.3 7.28 24 12 24z"/>
+                        <path fill="#FBBC05" d="M5.28 14.28c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.62H1.26C.46 8.22 0 10.05 0 12s.46 3.78 1.26 5.38l4.02-3.1z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.28 0 3.23 2.7 1.26 6.62l4.02 3.1c.95-2.85 3.6-4.97 6.72-4.97z"/>
+                    </svg>
+                    <span>Sign in with Google</span>
+                </div>
+                <h2 id="gpModalTitle">Choose an account</h2>
+                <p>to continue to <strong>ByeApp</strong></p>
+                <div class="gp-phone-chip" id="gpPhoneChip">🇱🇰 +94 77 123 4567</div>
+            </div>
+
+            <!-- Browser-registered & cached Google accounts -->
+            <div class="gp-account-list" id="gpAccountList"></div>
+
+            <!-- Browser Google Popup + Custom Gmail Fallback -->
+            <div class="gp-actions">
+                <button type="button" class="gp-browser-popup-btn" onclick="triggerFirebaseGooglePopup()">
+                    <svg width="18" height="18" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.5-1.14 2.77-2.4 3.62v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.87z"/>
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.26v3.1C3.23 21.3 7.28 24 12 24z"/>
+                        <path fill="#FBBC05" d="M5.28 14.28c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.62H1.26C.46 8.22 0 10.05 0 12s.46 3.78 1.26 5.38l4.02-3.1z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.28 0 3.23 2.7 1.26 6.62l4.02 3.1c.95-2.85 3.6-4.97 6.72-4.97z"/>
+                    </svg>
+                    <span>Sign in with Google Popup (Browser Accounts)</span>
+                </button>
+
+                <form class="gp-other-form" onsubmit="submitCustomGoogleEmail(event)">
+                    <label class="gp-other-label" for="customGmailInput">Or enter another Gmail address registered in your browser:</label>
+                    <div class="gp-other-row">
+                        <input
+                            type="email"
+                            id="customGmailInput"
+                            class="gp-other-input"
+                            placeholder="yourname@gmail.com"
+                            autocomplete="email"
+                            required
+                        >
+                        <button type="submit" class="gp-other-submit">Continue</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const FIREBASE_CONFIG = {
+            apiKey: "AIzaSyBqL10yes2r2WxHkVz771INgHiy9cgzgjw",
+            authDomain: "byeapp-40552.firebaseapp.com",
+            databaseURL: "https://byeapp-40552-default-rtdb.firebaseio.com",
+            projectId: "byeapp-40552",
+            storageBucket: "byeapp-40552.firebasestorage.app",
+            messagingSenderId: "615836155236",
+            appId: "1:615836155236:web:c3ccfb3dbf7eb00f254e71",
+            measurementId: "G-BEM0GEP5DY"
+        };
+
+        const FIREBASE_DB_URL = FIREBASE_CONFIG.databaseURL;
+        const BYEAPP_STORAGE_KEY = 'byeapp_state_v2';
+        const BYEAPP_BACKEND_KEY = 'byeapp_backend_url';
+        const BYEAPP_SESSION_KEY = 'byeapp_session_v1';
+        const BYEAPP_KNOWN_ACCOUNTS_KEY = 'byeapp_browser_google_accounts_v1';
+
+        // Complete 239-country list with ISO countryKey, label, and callingCode
+        const DEFAULT_COUNTRY_LIST = [
+            {countryKey:"AF",label:"Afghanistan",callingCode:"93"},
+            {countryKey:"AX",label:"Åland Islands",callingCode:"358"},
+            {countryKey:"AL",label:"Albania",callingCode:"355"},
+            {countryKey:"DZ",label:"Algeria",callingCode:"213"},
+            {countryKey:"AS",label:"American Samoa",callingCode:"684"},
+            {countryKey:"AD",label:"Andorra",callingCode:"376"},
+            {countryKey:"AO",label:"Angola",callingCode:"244"},
+            {countryKey:"AI",label:"Anguilla",callingCode:"1"},
+            {countryKey:"AQ",label:"Antarctica",callingCode:"672"},
+            {countryKey:"AG",label:"Antigua and Barbuda",callingCode:"1"},
+            {countryKey:"AR",label:"Argentina",callingCode:"54"},
+            {countryKey:"AM",label:"Armenia",callingCode:"374"},
+            {countryKey:"AW",label:"Aruba",callingCode:"297"},
+            {countryKey:"AC",label:"Ascension Island",callingCode:"247"},
+            {countryKey:"AU",label:"Australia",callingCode:"61"},
+            {countryKey:"AT",label:"Austria",callingCode:"43"},
+            {countryKey:"AZ",label:"Azerbaijan",callingCode:"994"},
+            {countryKey:"BS",label:"Bahamas",callingCode:"1"},
+            {countryKey:"BH",label:"Bahrain",callingCode:"973"},
+            {countryKey:"BD",label:"Bangladesh",callingCode:"880"},
+            {countryKey:"BB",label:"Barbados",callingCode:"1"},
+            {countryKey:"BY",label:"Belarus",callingCode:"375"},
+            {countryKey:"BE",label:"Belgium",callingCode:"32"},
+            {countryKey:"BZ",label:"Belize",callingCode:"501"},
+            {countryKey:"BJ",label:"Benin",callingCode:"229"},
+            {countryKey:"BM",label:"Bermuda",callingCode:"1"},
+            {countryKey:"BT",label:"Bhutan",callingCode:"975"},
+            {countryKey:"BO",label:"Bolivia",callingCode:"591"},
+            {countryKey:"BQ",label:"Bonaire, Sint Eustatius and Saba",callingCode:"599"},
+            {countryKey:"BA",label:"Bosnia and Herzegovina",callingCode:"387"},
+            {countryKey:"BW",label:"Botswana",callingCode:"267"},
+            {countryKey:"BV",label:"Bouvet Island",callingCode:"0"},
+            {countryKey:"BR",label:"Brazil",callingCode:"55"},
+            {countryKey:"IO",label:"British Indian Ocean Territory",callingCode:"809"},
+            {countryKey:"BN",label:"Brunei Darussalam",callingCode:"673"},
+            {countryKey:"BG",label:"Bulgaria",callingCode:"359"},
+            {countryKey:"BF",label:"Burkina Faso",callingCode:"226"},
+            {countryKey:"BI",label:"Burundi",callingCode:"257"},
+            {countryKey:"KH",label:"Cambodia",callingCode:"855"},
+            {countryKey:"CM",label:"Cameroon",callingCode:"237"},
+            {countryKey:"CA",label:"Canada",callingCode:"1"},
+            {countryKey:"CV",label:"Cape Verde Islands",callingCode:"238"},
+            {countryKey:"KY",label:"Cayman Islands",callingCode:"1"},
+            {countryKey:"CF",label:"Central African Republic",callingCode:"236"},
+            {countryKey:"TD",label:"Chad",callingCode:"235"},
+            {countryKey:"CL",label:"Chile",callingCode:"56"},
+            {countryKey:"CN",label:"China",callingCode:"86"},
+            {countryKey:"CX",label:"Christmas Island",callingCode:"61"},
+            {countryKey:"CC",label:"Cocos (Keeling) Islands",callingCode:"61"},
+            {countryKey:"CO",label:"Colombia",callingCode:"57"},
+            {countryKey:"KM",label:"Comoros",callingCode:"269"},
+            {countryKey:"CD",label:"Congo, Democratic Republic of",callingCode:"243"},
+            {countryKey:"CG",label:"Congo, Republic of",callingCode:"242"},
+            {countryKey:"CK",label:"Cook Islands",callingCode:"682"},
+            {countryKey:"CR",label:"Costa Rica",callingCode:"506"},
+            {countryKey:"CI",label:"Cote d'Ivoire",callingCode:"225"},
+            {countryKey:"HR",label:"Croatia",callingCode:"385"},
+            {countryKey:"CW",label:"Curacao",callingCode:"599"},
+            {countryKey:"CY",label:"Cyprus",callingCode:"357"},
+            {countryKey:"CZ",label:"Czech Republic",callingCode:"420"},
+            {countryKey:"DK",label:"Denmark",callingCode:"45"},
+            {countryKey:"DJ",label:"Djibouti",callingCode:"253"},
+            {countryKey:"DM",label:"Dominica",callingCode:"1"},
+            {countryKey:"DO",label:"Dominican Republic",callingCode:"1"},
+            {countryKey:"TP",label:"East Timor",callingCode:"670"},
+            {countryKey:"EC",label:"Ecuador",callingCode:"593"},
+            {countryKey:"EG",label:"Egypt",callingCode:"20"},
+            {countryKey:"SV",label:"El Salvador",callingCode:"503"},
+            {countryKey:"GQ",label:"Equatorial Guinea",callingCode:"240"},
+            {countryKey:"ER",label:"Eritrea",callingCode:"291"},
+            {countryKey:"EE",label:"Estonia",callingCode:"372"},
+            {countryKey:"ET",label:"Ethiopia",callingCode:"251"},
+            {countryKey:"FK",label:"Falkland Islands",callingCode:"500"},
+            {countryKey:"FO",label:"Faroe Islands",callingCode:"298"},
+            {countryKey:"FJ",label:"Fiji",callingCode:"679"},
+            {countryKey:"FI",label:"Finland",callingCode:"358"},
+            {countryKey:"FR",label:"France",callingCode:"33"},
+            {countryKey:"GF",label:"French Guiana",callingCode:"594"},
+            {countryKey:"PF",label:"French Polynesia",callingCode:"689"},
+            {countryKey:"TF",label:"French Southern Territories",callingCode:"33"},
+            {countryKey:"GA",label:"Gabon",callingCode:"241"},
+            {countryKey:"GM",label:"Gambia",callingCode:"220"},
+            {countryKey:"GE",label:"Georgia",callingCode:"995"},
+            {countryKey:"DE",label:"Germany",callingCode:"49"},
+            {countryKey:"GH",label:"Ghana",callingCode:"233"},
+            {countryKey:"GI",label:"Gibraltar",callingCode:"350"},
+            {countryKey:"GR",label:"Greece",callingCode:"30"},
+            {countryKey:"GL",label:"Greenland",callingCode:"299"},
+            {countryKey:"GD",label:"Grenada",callingCode:"1"},
+            {countryKey:"GP",label:"Guadeloupe",callingCode:"590"},
+            {countryKey:"GU",label:"Guam",callingCode:"1"},
+            {countryKey:"GT",label:"Guatemala",callingCode:"502"},
+            {countryKey:"GG",label:"Guernsey",callingCode:"44"},
+            {countryKey:"GN",label:"Guinea",callingCode:"224"},
+            {countryKey:"GW",label:"Guinea-Bissau",callingCode:"245"},
+            {countryKey:"GY",label:"Guyana",callingCode:"592"},
+            {countryKey:"HT",label:"Haiti",callingCode:"509"},
+            {countryKey:"HM",label:"Heard and McDonald Islands",callingCode:"0"},
+            {countryKey:"HN",label:"Honduras",callingCode:"504"},
+            {countryKey:"HK",label:"Hong Kong",callingCode:"852"},
+            {countryKey:"HU",label:"Hungary",callingCode:"36"},
+            {countryKey:"IS",label:"Iceland",callingCode:"354"},
+            {countryKey:"IN",label:"India",callingCode:"91"},
+            {countryKey:"ID",label:"Indonesia",callingCode:"62"},
+            {countryKey:"IQ",label:"Iraq",callingCode:"964"},
+            {countryKey:"IE",label:"Ireland",callingCode:"353"},
+            {countryKey:"IM",label:"Isle of Man",callingCode:"44"},
+            {countryKey:"IL",label:"Israel",callingCode:"972"},
+            {countryKey:"IT",label:"Italy",callingCode:"39"},
+            {countryKey:"JM",label:"Jamaica",callingCode:"1"},
+            {countryKey:"JP",label:"Japan",callingCode:"81"},
+            {countryKey:"JE",label:"Jersey",callingCode:"44"},
+            {countryKey:"JO",label:"Jordan",callingCode:"962"},
+            {countryKey:"KZ",label:"Kazakhstan",callingCode:"7"},
+            {countryKey:"KE",label:"Kenya",callingCode:"254"},
+            {countryKey:"KI",label:"Kiribati",callingCode:"686"},
+            {countryKey:"KR",label:"Korea, Republic of (South Korea)",callingCode:"82"},
+            {countryKey:"KV",label:"Kosovo",callingCode:"383"},
+            {countryKey:"KW",label:"Kuwait",callingCode:"965"},
+            {countryKey:"KG",label:"Kyrgyzstan",callingCode:"996"},
+            {countryKey:"LA",label:"Laos",callingCode:"856"},
+            {countryKey:"LV",label:"Latvia",callingCode:"371"},
+            {countryKey:"LB",label:"Lebanon",callingCode:"961"},
+            {countryKey:"LS",label:"Lesotho",callingCode:"266"},
+            {countryKey:"LR",label:"Liberia",callingCode:"231"},
+            {countryKey:"LY",label:"Libya",callingCode:"218"},
+            {countryKey:"LI",label:"Liechtenstein",callingCode:"423"},
+            {countryKey:"LT",label:"Lithuania",callingCode:"370"},
+            {countryKey:"LU",label:"Luxembourg",callingCode:"352"},
+            {countryKey:"MO",label:"Macau",callingCode:"853"},
+            {countryKey:"MG",label:"Madagascar",callingCode:"261"},
+            {countryKey:"MW",label:"Malawi",callingCode:"265"},
+            {countryKey:"MY",label:"Malaysia",callingCode:"60"},
+            {countryKey:"MV",label:"Maldives",callingCode:"960"},
+            {countryKey:"ML",label:"Mali",callingCode:"223"},
+            {countryKey:"MT",label:"Malta",callingCode:"356"},
+            {countryKey:"MH",label:"Marshall Islands",callingCode:"692"},
+            {countryKey:"MQ",label:"Martinique",callingCode:"596"},
+            {countryKey:"MR",label:"Mauritania",callingCode:"222"},
+            {countryKey:"MU",label:"Mauritius",callingCode:"230"},
+            {countryKey:"YT",label:"Mayotte Island",callingCode:"269"},
+            {countryKey:"MX",label:"Mexico",callingCode:"52"},
+            {countryKey:"FM",label:"Micronesia",callingCode:"691"},
+            {countryKey:"MD",label:"Moldova",callingCode:"373"},
+            {countryKey:"MC",label:"Monaco",callingCode:"377"},
+            {countryKey:"MN",label:"Mongolia",callingCode:"976"},
+            {countryKey:"ME",label:"Montenegro",callingCode:"382"},
+            {countryKey:"MS",label:"Montserrat",callingCode:"1"},
+            {countryKey:"MA",label:"Morocco",callingCode:"212"},
+            {countryKey:"MZ",label:"Mozambique",callingCode:"258"},
+            {countryKey:"MM",label:"Myanmar",callingCode:"95"},
+            {countryKey:"NA",label:"Namibia",callingCode:"264"},
+            {countryKey:"NR",label:"Nauru",callingCode:"674"},
+            {countryKey:"NP",label:"Nepal",callingCode:"977"},
+            {countryKey:"NL",label:"Netherlands",callingCode:"31"},
+            {countryKey:"NC",label:"New Caledonia",callingCode:"687"},
+            {countryKey:"NZ",label:"New Zealand",callingCode:"64"},
+            {countryKey:"NI",label:"Nicaragua",callingCode:"505"},
+            {countryKey:"NE",label:"Niger",callingCode:"227"},
+            {countryKey:"NG",label:"Nigeria",callingCode:"234"},
+            {countryKey:"NU",label:"Niue",callingCode:"683"},
+            {countryKey:"NF",label:"Norfolk Island",callingCode:"672"},
+            {countryKey:"MK",label:"North Macedonia",callingCode:"389"},
+            {countryKey:"MP",label:"Northern Mariana Islands",callingCode:"1"},
+            {countryKey:"NO",label:"Norway",callingCode:"47"},
+            {countryKey:"OM",label:"Oman",callingCode:"968"},
+            {countryKey:"PK",label:"Pakistan",callingCode:"92"},
+            {countryKey:"PW",label:"Palau",callingCode:"680"},
+            {countryKey:"PS",label:"Palestinian Territories",callingCode:"970"},
+            {countryKey:"PA",label:"Panama",callingCode:"507"},
+            {countryKey:"PG",label:"Papua New Guinea",callingCode:"675"},
+            {countryKey:"PY",label:"Paraguay",callingCode:"595"},
+            {countryKey:"PE",label:"Peru",callingCode:"51"},
+            {countryKey:"PH",label:"Philippines",callingCode:"63"},
+            {countryKey:"PN",label:"Pitcairn Island",callingCode:"872"},
+            {countryKey:"PL",label:"Poland",callingCode:"48"},
+            {countryKey:"PT",label:"Portugal",callingCode:"351"},
+            {countryKey:"PR",label:"Puerto Rico",callingCode:"1"},
+            {countryKey:"QA",label:"Qatar",callingCode:"974"},
+            {countryKey:"RE",label:"Reunion Island",callingCode:"262"},
+            {countryKey:"RO",label:"Romania",callingCode:"40"},
+            {countryKey:"RU",label:"Russian Federation",callingCode:"7"},
+            {countryKey:"RW",label:"Rwanda",callingCode:"250"},
+            {countryKey:"SH",label:"Saint Helena",callingCode:"290"},
+            {countryKey:"KN",label:"Saint Kitts and Nevis",callingCode:"1"},
+            {countryKey:"LC",label:"Saint Lucia",callingCode:"1"},
+            {countryKey:"PM",label:"Saint Pierre and Miquelon",callingCode:"508"},
+            {countryKey:"VC",label:"Saint Vincent and the Grenadines",callingCode:"1"},
+            {countryKey:"SM",label:"San Marino",callingCode:"378"},
+            {countryKey:"ST",label:"Sao Tome and Principe",callingCode:"239"},
+            {countryKey:"SA",label:"Saudi Arabia",callingCode:"966"},
+            {countryKey:"SN",label:"Senegal",callingCode:"221"},
+            {countryKey:"RS",label:"Serbia",callingCode:"381"},
+            {countryKey:"SC",label:"Seychelles",callingCode:"248"},
+            {countryKey:"SL",label:"Sierra Leone",callingCode:"232"},
+            {countryKey:"SG",label:"Singapore",callingCode:"65"},
+            {countryKey:"SX",label:"Sint Maarten",callingCode:"1"},
+            {countryKey:"SK",label:"Slovak Republic",callingCode:"421"},
+            {countryKey:"SI",label:"Slovenia",callingCode:"386"},
+            {countryKey:"SB",label:"Solomon Islands",callingCode:"677"},
+            {countryKey:"SO",label:"Somalia",callingCode:"252"},
+            {countryKey:"ZA",label:"South Africa",callingCode:"27"},
+            {countryKey:"GS",label:"South Georgia and South Sandwich Islands",callingCode:"248"},
+            {countryKey:"ES",label:"Spain",callingCode:"34"},
+            {countryKey:"LK",label:"Sri Lanka",callingCode:"94"},
+            {countryKey:"SD",label:"Sudan",callingCode:"249"},
+            {countryKey:"SR",label:"Suriname",callingCode:"597"},
+            {countryKey:"SJ",label:"Svalbard and Jan Mayen Islands",callingCode:"967"},
+            {countryKey:"SZ",label:"Swaziland",callingCode:"268"},
+            {countryKey:"SE",label:"Sweden",callingCode:"46"},
+            {countryKey:"CH",label:"Switzerland",callingCode:"41"},
+            {countryKey:"TW",label:"Taiwan",callingCode:"886"},
+            {countryKey:"TJ",label:"Tajikistan",callingCode:"992"},
+            {countryKey:"TZ",label:"Tanzania",callingCode:"255"},
+            {countryKey:"TH",label:"Thailand",callingCode:"66"},
+            {countryKey:"TL",label:"Timor-Leste",callingCode:"670"},
+            {countryKey:"TG",label:"Togo",callingCode:"228"},
+            {countryKey:"TK",label:"Tokelau",callingCode:"690"},
+            {countryKey:"TO",label:"Tonga Islands",callingCode:"676"},
+            {countryKey:"TT",label:"Trinidad and Tobago",callingCode:"1"},
+            {countryKey:"TN",label:"Tunisia",callingCode:"216"},
+            {countryKey:"TR",label:"Turkey",callingCode:"90"},
+            {countryKey:"TM",label:"Turkmenistan",callingCode:"993"},
+            {countryKey:"TC",label:"Turks and Caicos Islands",callingCode:"1"},
+            {countryKey:"TV",label:"Tuvalu",callingCode:"688"},
+            {countryKey:"UG",label:"Uganda",callingCode:"256"},
+            {countryKey:"UA",label:"Ukraine",callingCode:"380"},
+            {countryKey:"AE",label:"United Arab Emirates",callingCode:"971"},
+            {countryKey:"GB",label:"United Kingdom",callingCode:"44"},
+            {countryKey:"US",label:"United States",callingCode:"1"},
+            {countryKey:"UY",label:"Uruguay",callingCode:"598"},
+            {countryKey:"UM",label:"US Minor Outlying Islands",callingCode:"1"},
+            {countryKey:"UZ",label:"Uzbekistan",callingCode:"998"},
+            {countryKey:"VU",label:"Vanuatu",callingCode:"678"},
+            {countryKey:"VA",label:"Vatican City",callingCode:"39"},
+            {countryKey:"VE",label:"Venezuela",callingCode:"58"},
+            {countryKey:"VN",label:"Vietnam",callingCode:"84"},
+            {countryKey:"VG",label:"Virgin Islands (British)",callingCode:"1"},
+            {countryKey:"VI",label:"Virgin Islands (USA)",callingCode:"1"},
+            {countryKey:"WF",label:"Wallis and Futuna Islands",callingCode:"681"},
+            {countryKey:"EH",label:"Western Sahara",callingCode:"685"},
+            {countryKey:"WS",label:"Western Samoa",callingCode:"685"},
+            {countryKey:"YE",label:"Yemen",callingCode:"967"},
+            {countryKey:"ZM",label:"Zambia",callingCode:"260"},
+            {countryKey:"ZW",label:"Zimbabwe",callingCode:"263"}
+        ];
+
+        // Preferred countries when multiple countries share a calling code (e.g. +1 -> US, +44 -> GB, +7 -> RU)
+        const PREFERRED_CALLING_CODE_ISO = {
+            "94": "LK",
+            "1": "US",
+            "44": "GB",
+            "91": "IN",
+            "61": "AU",
+            "7": "RU",
+            "33": "FR",
+            "39": "IT",
+            "358": "FI",
+            "47": "NO",
+            "262": "RE",
+            "269": "KM",
+            "248": "SC",
+            "672": "NF",
+            "670": "TL",
+            "967": "YE",
+            "685": "WS",
+            "599": "CW"
+        };
+
+        // Pre-sort calling codes longest-first for automatic prefix detection when user types "+94...", "+1...", etc.
+        const CALLING_CODES_DESC = Array.from(
+            new Set(DEFAULT_COUNTRY_LIST.map(c => c.callingCode).filter(code => code && code !== "0"))
+        ).sort((a, b) => b.length - a.length);
+
+        let firebaseDb = null;
+        let firebaseAuth = null;
+        let selectedCountry = DEFAULT_COUNTRY_LIST.find(c => c.countryKey === 'LK') || DEFAULT_COUNTRY_LIST[0];
+        let cachedBrowserAccounts = [];
+
+        // Convert ISO 3166-1 alpha-2 code (e.g., "LK") to Regional Indicator Emoji Flag ("🇱🇰")
+        function getCountryFlagEmoji(countryKey) {
+            const iso = String(countryKey || '').trim().toUpperCase();
+            if (!/^[A-Z]{2}$/.test(iso)) return '🏳️';
+            const mapped = iso === 'TP' ? 'TL' : iso;
+            return String.fromCodePoint(...[...mapped].map(ch => 127397 + ch.charCodeAt(0)));
+        }
+
+        // Render crisp SVG flag from FlagCDN with instant emoji fallback so National Flag renders cleanly on Windows & Mobile
+        function renderFlagBadgeHtml(countryKey, label = '') {
+            const isoLower = (countryKey === 'TP' ? 'tl' : String(countryKey || 'lk')).toLowerCase();
+            const emoji = getCountryFlagEmoji(countryKey);
+            return `<img src="https://flagcdn.com/${isoLower}.svg" alt="${label} flag" loading="lazy" onerror="this.parentElement.textContent='${emoji}'">`;
+        }
+
+        function spawnEmojiBackground() {
+            const container = document.getElementById('emojiBg');
+            if (!container) return;
+            const emojis = ['✨', '💬', '🚀', '💙', '🌟', '🎉', '🎧', '📸', '🔥', '🌈', '💫', '🫧', '😍', '🥳'];
+            const count = 28;
+
+            for (let i = 0; i < count; i++) {
+                const el = document.createElement('span');
+                el.className = 'floating-emoji';
+                el.textContent = emojis[i % emojis.length];
+                const leftPct = Math.round((i / count) * 100 + (Math.random() * 5 - 2.5));
+                const size = Math.round(22 + Math.random() * 20);
+                const duration = Math.round(12 + Math.random() * 11);
+                const delay = -(Math.random() * duration).toFixed(1);
+                const drift = Math.round(Math.random() * 50 - 25);
+                const opacity = (0.18 + Math.random() * 0.18).toFixed(2);
+
+                el.style.left = Math.max(1, Math.min(96, leftPct)) + '%';
+                el.style.setProperty('--size', size + 'px');
+                el.style.setProperty('--duration', duration + 's');
+                el.style.setProperty('--delay', delay + 's');
+                el.style.setProperty('--drift', drift + 'px');
+                el.style.setProperty('--opacity', opacity);
+                container.appendChild(el);
+            }
+        }
+
+        function hasActiveSession() {
+            try {
+                const raw = localStorage.getItem(BYEAPP_SESSION_KEY);
+                const s = raw ? JSON.parse(raw) : null;
+                return Boolean(s && s.uid && s.email && s.phone);
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function goToByeApp() {
+            window.location.replace('index.html');
+        }
+
+        function setStatus(msg, type = '') {
+            const el = document.getElementById('authStatusMsg');
+            el.textContent = msg;
+            el.className = 'status-msg' + (type ? ' ' + type : '');
+        }
+
+        function initFirebase() {
+            const dot = document.getElementById('dbDot');
+            const text = document.getElementById('dbStatusText');
+            try {
+                if (!window.firebase || !firebase.apps) return false;
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(FIREBASE_CONFIG);
+                }
+                firebaseDb = firebase.database();
+                if (firebase.auth) {
+                    firebaseAuth = firebase.auth();
+                }
+                localStorage.setItem(BYEAPP_BACKEND_KEY, FIREBASE_DB_URL);
+                dot.classList.add('live');
+                text.textContent = 'Firebase Live';
+                return true;
+            } catch (err) {
+                dot.classList.remove('live');
+                text.textContent = 'Offline Mode';
+                return false;
+            }
+        }
+
+        // Update selected country UI, National Flag badge, and labels
+        function applySelectedCountry(countryObj) {
+            if (!countryObj) return;
+            selectedCountry = countryObj;
+            document.getElementById('selectedFlagBadge').innerHTML = renderFlagBadgeHtml(countryObj.countryKey, countryObj.label);
+            document.getElementById('selectedCallingCode').textContent = '+' + countryObj.callingCode;
+            document.getElementById('selectedCountryName').textContent = countryObj.label;
+            document.getElementById('selectedCountryIso').textContent = countryObj.countryKey;
+        }
+
+        // Render searchable country dropdown list
+        function renderCountryList(filterText = '') {
+            const container = document.getElementById('countryListContainer');
+            const q = String(filterText || '').trim().toLowerCase().replace(/^\+/, '');
+
+            const filtered = DEFAULT_COUNTRY_LIST.filter(c => {
+                if (!q) return true;
+                return (
+                    c.label.toLowerCase().includes(q) ||
+                    c.countryKey.toLowerCase().includes(q) ||
+                    c.callingCode.startsWith(q)
+                );
+            });
+
+            if (!filtered.length) {
+                container.innerHTML = `<div style="padding:14px;text-align:center;color:#94a3b8;font-size:0.82rem;">No matching country found</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(c => {
+                const isSelected = c.countryKey === selectedCountry.countryKey;
+                return `
+                    <button type="button" class="country-option ${isSelected ? 'selected' : ''}" data-iso="${c.countryKey}">
+                        <span class="country-option-left">
+                            <span class="flag-badge">${renderFlagBadgeHtml(c.countryKey, c.label)}</span>
+                            <span class="country-option-name">${c.label}</span>
+                        </span>
+                        <span class="country-option-code">+${c.callingCode}</span>
+                    </button>
+                `;
+            }).join('');
+
+            container.querySelectorAll('.country-option').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const iso = btn.getAttribute('data-iso');
+                    const found = DEFAULT_COUNTRY_LIST.find(item => item.countryKey === iso);
+                    if (found) {
+                        applySelectedCountry(found);
+                        closeCountryDropdown();
+                        document.getElementById('phoneNumberInput').focus();
+                    }
+                });
+            });
+        }
+
+        function openCountryDropdown() {
+            const dd = document.getElementById('countryDropdown');
+            const trigger = document.getElementById('countryTriggerBtn');
+            const search = document.getElementById('countrySearchInput');
+            dd.classList.add('open');
+            trigger.setAttribute('aria-expanded', 'true');
+            search.value = '';
+            renderCountryList('');
+            setTimeout(() => search.focus(), 30);
+        }
+
+        function closeCountryDropdown() {
+            const dd = document.getElementById('countryDropdown');
+            const trigger = document.getElementById('countryTriggerBtn');
+            dd.classList.remove('open');
+            trigger.setAttribute('aria-expanded', 'false');
+        }
+
+        // Detect country automatically if user types "+94...", "+1...", "+44...", etc. into the phone box
+        function handlePhoneInputTyping(e) {
+            const input = e.target;
+            const composite = document.getElementById('phoneComposite');
+            composite.classList.remove('invalid');
+
+            let val = input.value;
+            if (val.trim().startsWith('+')) {
+                const digitsAfterPlus = val.replace(/[^\d]/g, '');
+                for (const code of CALLING_CODES_DESC) {
+                    if (digitsAfterPlus.startsWith(code)) {
+                        const preferredIso = PREFERRED_CALLING_CODE_ISO[code];
+                        const matchedCountry =
+                            (preferredIso && DEFAULT_COUNTRY_LIST.find(c => c.countryKey === preferredIso)) ||
+                            DEFAULT_COUNTRY_LIST.find(c => c.callingCode === code);
+
+                        if (matchedCountry) {
+                            applySelectedCountry(matchedCountry);
+                            const remainder = digitsAfterPlus.slice(code.length);
+                            input.value = remainder;
+                        }
+                        break;
+                    }
+                }
+            }
+
+            const localDigits = input.value.replace(/\D/g, '');
+            const counterEl = document.getElementById('phoneDigitCounter');
+            if (localDigits.length === 0) {
+                counterEl.textContent = 'Required';
+                counterEl.style.color = '#94a3b8';
+            } else if (localDigits.length < 6) {
+                counterEl.textContent = `${localDigits.length} digits (min 6)`;
+                counterEl.style.color = '#f59e0b';
+            } else {
+                counterEl.textContent = `✓ +${selectedCountry.callingCode} ${localDigits}`;
+                counterEl.style.color = '#10b981';
+            }
+        }
+
+        // Validate mandatory phone number before allowing Google/Facebook login
+        function validateAndGetPhoneDetails() {
+            const input = document.getElementById('phoneNumberInput');
+            const composite = document.getElementById('phoneComposite');
+            let rawDigits = input.value.replace(/\D/g, '');
+
+            // Strip leading trunk 0 (e.g., 0771234567 -> 771234567) for clean E.164 format
+            if (rawDigits.startsWith('0') && rawDigits.length >= 9) {
+                rawDigits = rawDigits.slice(1);
+            }
+
+            if (rawDigits.length < 6 || rawDigits.length > 15) {
+                composite.classList.remove('invalid');
+                void composite.offsetWidth;
+                composite.classList.add('invalid');
+                setStatus(`⚠️ Phone number is mandatory! Please enter a valid ${selectedCountry.label} (+${selectedCountry.callingCode}) number first.`, 'error');
+                input.focus();
+                return null;
+            }
+
+            composite.classList.remove('invalid');
+            const fullPhone = `+${selectedCountry.callingCode}${rawDigits}`;
+            const formattedPhone = `+${selectedCountry.callingCode} ${rawDigits}`;
+
+            return {
+                fullPhone,
+                formattedPhone,
+                localDigits: rawDigits,
+                callingCode: selectedCountry.callingCode,
+                countryKey: selectedCountry.countryKey,
+                countryLabel: selectedCountry.label,
+                countryFlagEmoji: getCountryFlagEmoji(selectedCountry.countryKey)
+            };
+        }
+
+        function normalizeHandle(raw) {
+            let cleaned = String(raw || '').trim().toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9._-]/g, '');
+            if (cleaned.length < 2) cleaned = 'byeapp_user';
+            return '@' + cleaned.slice(0, 28);
+        }
+
+        // Collect all browser-stored / previously registered Google & ByeApp accounts
+        async function loadBrowserRegisteredAccounts() {
+            const map = new Map();
+
+            const addAccount = (acc) => {
+                if (!acc || !acc.email) return;
+                const email = String(acc.email).trim().toLowerCase();
+                if (!email.includes('@')) return;
+                const existing = map.get(email) || {};
+                map.set(email, {
+                    email,
+                    name: acc.name || existing.name || email.split('@')[0],
+                    photoURL: acc.photoURL || existing.photoURL || '',
+                    uid: acc.uid || existing.uid || '',
+                    source: acc.source || existing.source || 'Browser Account'
+                });
+            };
+
+            // 1. Current Firebase Auth user in browser IndexedDB/session
+            try {
+                if (firebaseAuth && firebaseAuth.currentUser) {
+                    const u = firebaseAuth.currentUser;
+                    addAccount({
+                        email: u.email,
+                        name: u.displayName,
+                        photoURL: u.photoURL,
+                        uid: u.uid,
+                        source: 'Signed in on Chrome/Browser'
+                    });
+                }
+            } catch (e) {}
+
+            // 2. Saved ByeApp profile & session in localStorage
+            try {
+                const state = JSON.parse(localStorage.getItem(BYEAPP_STORAGE_KEY) || '{}');
+                if (state.profile && state.profile.email) {
+                    addAccount({
+                        email: state.profile.email,
+                        name: state.profile.name,
+                        photoURL: state.profile.avatarUrl || '',
+                        uid: state.profile.uid,
+                        source: 'ByeApp Saved'
+                    });
+                }
+            } catch (e) {}
+
+            try {
+                const session = JSON.parse(localStorage.getItem(BYEAPP_SESSION_KEY) || '{}');
+                if (session.email) {
+                    addAccount({
+                        email: session.email,
+                        name: session.name,
+                        uid: session.uid,
+                        source: 'Recent Session'
+                    });
+                }
+            } catch (e) {}
+
+            // 3. Dedicated browser Google account history list
+            try {
+                const list = JSON.parse(localStorage.getItem(BYEAPP_KNOWN_ACCOUNTS_KEY) || '[]');
+                if (Array.isArray(list)) {
+                    list.forEach(item => addAccount({ ...item, source: 'Browser Google Account' }));
+                }
+            } catch (e) {}
+
+            // 4. Scan any Firebase Auth localStorage entries present in this browser
+            try {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key && key.startsWith('firebase:authUser:')) {
+                        const rawAuth = JSON.parse(localStorage.getItem(key) || '{}');
+                        if (rawAuth && rawAuth.email) {
+                            addAccount({
+                                email: rawAuth.email,
+                                name: rawAuth.displayName,
+                                photoURL: rawAuth.photoURL,
+                                uid: rawAuth.uid,
+                                source: 'Google Browser Session'
+                            });
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            // 5. Fetch registered Google accounts from Firebase Realtime Database if connected
+            if (firebaseDb || initFirebase()) {
+                try {
+                    const snap = await firebaseDb.ref('byeapp/users').limitToLast(25).once('value');
+                    const usersObj = snap.val() || {};
+                    Object.values(usersObj).forEach(u => {
+                        if (u && u.email && (u.provider === 'google' || u.email.endsWith('@gmail.com'))) {
+                            addAccount({
+                                email: u.email,
+                                name: u.name,
+                                photoURL: u.avatarUrl || '',
+                                uid: u.uid,
+                                source: 'Registered Account'
+                            });
+                        }
+                    });
+                } catch (e) {}
+            }
+
+            cachedBrowserAccounts = Array.from(map.values());
+            return cachedBrowserAccounts;
+        }
+
+        function rememberBrowserGoogleAccount(account) {
+            try {
+                const list = JSON.parse(localStorage.getItem(BYEAPP_KNOWN_ACCOUNTS_KEY) || '[]');
+                const filtered = Array.isArray(list)
+                    ? list.filter(item => item.email && item.email.toLowerCase() !== account.email.toLowerCase())
+                    : [];
+                filtered.unshift({
+                    email: account.email,
+                    name: account.name,
+                    photoURL: account.photoURL || '',
+                    uid: account.uid || ''
+                });
+                localStorage.setItem(BYEAPP_KNOWN_ACCOUNTS_KEY, JSON.stringify(filtered.slice(0, 12)));
+            } catch (e) {}
+        }
+
+        // Step 1 on Google Click: Validate mandatory phone number, then show browser Google Account Chooser
+        async function handleGoogleButtonClick() {
+            const phoneInfo = validateAndGetPhoneDetails();
+            if (!phoneInfo) return;
+
+            setStatus('Checking Google accounts registered in your browser... 🔍', 'info');
+            const accounts = await loadBrowserRegisteredAccounts();
+
+            document.getElementById('gpPhoneChip').innerHTML =
+                `${phoneInfo.countryFlagEmoji} ${phoneInfo.formattedPhone} (${phoneInfo.countryLabel})`;
+
+            const listEl = document.getElementById('gpAccountList');
+            if (accounts.length > 0) {
+                listEl.innerHTML = accounts.map((acc, idx) => {
+                    const initials = (acc.name || acc.email || 'G').slice(0, 2).toUpperCase();
+                    const avatarHtml = acc.photoURL
+                        ? `<img src="${acc.photoURL}" alt="${acc.name}" onerror="this.parentElement.textContent='${initials}'">`
+                        : initials;
+
+                    return `
+                        <button type="button" class="gp-account-item" onclick="selectBrowserGoogleAccount(${idx})">
+                            <div class="gp-avatar">${avatarHtml}</div>
+                            <div class="gp-account-info">
+                                <div class="gp-account-name">${escapeHtml(acc.name)}</div>
+                                <div class="gp-account-email">${escapeHtml(acc.email)}</div>
+                            </div>
+                            <span class="gp-source-tag">${escapeHtml(acc.source)}</span>
+                        </button>
+                    `;
+                }).join('');
+            } else {
+                listEl.innerHTML = `
+                    <div style="padding:18px 22px;text-align:center;color:#4b5563;font-size:0.84rem;border-bottom:1px solid #f3f4f6;">
+                        No cached Gmail found yet in this browser.<br>
+                        Use <strong>Sign in with Google Popup</strong> below or enter your Gmail address.
+                    </div>
+                `;
+            }
+
+            setStatus('');
+            document.getElementById('googleAccountModal').classList.add('open');
+        }
+
+        function closeGoogleAccountModal() {
+            document.getElementById('googleAccountModal').classList.remove('open');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        async function selectBrowserGoogleAccount(index) {
+            const chosen = cachedBrowserAccounts[index];
+            if (!chosen) return;
+            closeGoogleAccountModal();
+            await completeSignInWithAccount({
+                provider: 'google',
+                email: chosen.email,
+                name: chosen.name,
+                photoURL: chosen.photoURL || '',
+                uid: chosen.uid || ''
+            });
+        }
+
+        // Launch real Google Account Chooser popup via Firebase Auth (`prompt: 'select_account'`)
+        async function triggerFirebaseGooglePopup() {
+            const phoneInfo = validateAndGetPhoneDetails();
+            if (!phoneInfo) {
+                closeGoogleAccountModal();
+                return;
+            }
+
+            if (!firebaseAuth) initFirebase();
+            if (!firebaseAuth) {
+                setStatus('Firebase Auth unavailable here. Please enter your Gmail below.', 'error');
+                return;
+            }
+
+            try {
+                const provider = new firebase.auth.GoogleAuthProvider();
+                provider.setCustomParameters({ prompt: 'select_account' });
+                const result = await firebaseAuth.signInWithPopup(provider);
+                const user = result.user;
+                if (user && user.email) {
+                    closeGoogleAccountModal();
+                    await completeSignInWithAccount({
+                        provider: 'google',
+                        email: user.email,
+                        name: user.displayName || user.email.split('@')[0],
+                        photoURL: user.photoURL || '',
+                        uid: user.uid
+                    });
+                }
+            } catch (err) {
+                console.warn('Google popup notice:', err);
+                const code = err && err.code ? err.code : '';
+                if (code === 'auth/unauthorized-domain' || code === 'auth/operation-not-supported-in-this-environment') {
+                    setStatus('Browser popup blocked on local preview domain — enter your Gmail address in the box below to continue.', 'info');
+                } else if (code !== 'auth/popup-closed-by-user') {
+                    setStatus('Could not open Google popup. Please select from the list or enter your Gmail below.', 'info');
+                }
+            }
+        }
+
+        async function submitCustomGoogleEmail(e) {
+            e.preventDefault();
+            const emailInput = document.getElementById('customGmailInput');
+            const email = emailInput.value.trim().toLowerCase();
+            if (!email || !email.includes('@')) {
+                emailInput.focus();
+                return;
+            }
+
+            closeGoogleAccountModal();
+            const localName = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            await completeSignInWithAccount({
+                provider: 'google',
+                email,
+                name: localName,
+                photoURL: '',
+                uid: ''
+            });
+        }
+
+        async function handleFacebookSignUp() {
+            const phoneInfo = validateAndGetPhoneDetails();
+            if (!phoneInfo) return;
+
+            const typedName = document.getElementById('displayNameInput').value.trim();
+            const randomTag = Math.floor(1000 + Math.random() * 9000);
+            const finalName = typedName || `Facebook User ${randomTag}`;
+            const slug = finalName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'fbuser';
+
+            await completeSignInWithAccount({
+                provider: 'facebook',
+                email: `${slug}.${phoneInfo.localDigits.slice(-4)}@facebook.byeapp`,
+                name: finalName,
+                photoURL: '',
+                uid: ''
+            });
+        }
+
+        // Save selected account, email, and mandatory phone + country flag into ByeApp Settings & Firebase
+        function saveUserToByeAppSettings(userRecord) {
+            let state = {};
+            try {
+                state = JSON.parse(localStorage.getItem(BYEAPP_STORAGE_KEY) || '{}');
+            } catch (e) {
+                state = {};
+            }
+
+            const prevProfile = state.profile || {};
+            state.profile = {
+                ...prevProfile,
+                uid: userRecord.uid,
+                name: userRecord.name,
+                handle: userRecord.handle,
+                email: userRecord.email,
+                phone: userRecord.phone,
+                phoneFormatted: userRecord.phoneFormatted,
+                countryKey: userRecord.countryKey,
+                countryLabel: userRecord.countryLabel,
+                callingCode: userRecord.callingCode,
+                countryFlag: userRecord.countryFlag,
+                avatarUrl: userRecord.avatarUrl || prevProfile.avatarUrl || '',
+                bio: userRecord.bio,
+                provider: userRecord.provider,
+                theme: prevProfile.theme || 'cyan',
+                searchAlerts: true,
+                readReceipts: true,
+                enterToSend: true
+            };
+
+            if (!Array.isArray(state.contacts) || !state.contacts.length) {
+                state.contacts = [
+                    { id: 'byeapp_global_room', name: 'ByeApp Global Room', phone: '', avatar: 'BC', status: 'ByeApp Public Room', isRoom: true }
+                ];
+            }
+            if (!state.chats || typeof state.chats !== 'object') {
+                state.chats = { byeapp_global_room: [] };
+            }
+            if (!Array.isArray(state.notifications)) state.notifications = [];
+            if (!Array.isArray(state.stories)) state.stories = [];
+            if (!Array.isArray(state.posts)) state.posts = [];
+            if (!Array.isArray(state.videos)) state.videos = [];
+            state.activeChatId = state.activeChatId || 'byeapp_global_room';
+
+            localStorage.setItem(BYEAPP_STORAGE_KEY, JSON.stringify(state));
+            localStorage.setItem(BYEAPP_SESSION_KEY, JSON.stringify({
+                uid: userRecord.uid,
+                name: userRecord.name,
+                handle: userRecord.handle,
+                email: userRecord.email,
+                phone: userRecord.phone,
+                phoneFormatted: userRecord.phoneFormatted,
+                countryKey: userRecord.countryKey,
+                countryLabel: userRecord.countryLabel,
+                countryFlag: userRecord.countryFlag,
+                provider: userRecord.provider,
+                loggedInAt: Date.now()
+            }));
+        }
+
+        async function completeSignInWithAccount({ provider, email, name, photoURL, uid }) {
+            const phoneInfo = validateAndGetPhoneDetails();
+            if (!phoneInfo) return;
+
+            const gBtn = document.getElementById('googleBtn');
+            const fBtn = document.getElementById('facebookBtn');
+            gBtn.disabled = true;
+            fBtn.disabled = true;
+
+            const typedName = document.getElementById('displayNameInput').value.trim();
+            const finalName = typedName || name || email.split('@')[0];
+            const cleanEmail = String(email).trim().toLowerCase();
+            const emailSlug = cleanEmail.split('@')[0].replace(/[^a-z0-9]/g, '') || 'user';
+            const finalUid = uid || `u_${provider}_${emailSlug}_${phoneInfo.localDigits.slice(-4)}`;
+            const handle = normalizeHandle(emailSlug);
+            const nowIso = new Date().toISOString();
+
+            setStatus(`Saving ${cleanEmail} & ${phoneInfo.countryFlagEmoji} ${phoneInfo.formattedPhone} to ByeApp Settings... ✨`, 'info');
+
+            const userRecord = {
+                uid: finalUid,
+                name: finalName,
+                handle,
+                email: cleanEmail,
+                phone: phoneInfo.fullPhone,
+                phoneFormatted: phoneInfo.formattedPhone,
+                countryKey: phoneInfo.countryKey,
+                countryLabel: phoneInfo.countryLabel,
+                callingCode: phoneInfo.callingCode,
+                countryFlag: phoneInfo.countryFlagEmoji,
+                avatarUrl: photoURL || '',
+                bio: `${phoneInfo.countryFlagEmoji} ${phoneInfo.countryLabel} • Joined ByeApp via ${provider === 'google' ? 'Google' : 'Facebook'} ✨`,
+                provider,
+                theme: 'cyan',
+                searchAlerts: true,
+                readReceipts: true,
+                enterToSend: true,
+                createdAt: nowIso,
+                lastLoginAt: nowIso
+            };
+
+            // Save to ByeApp Settings in localStorage + remember browser account
+            saveUserToByeAppSettings(userRecord);
+            if (provider === 'google') {
+                rememberBrowserGoogleAccount({
+                    email: cleanEmail,
+                    name: finalName,
+                    photoURL: photoURL || '',
+                    uid: finalUid
+                });
+            }
+
+            // Sync to Firebase Realtime Database so Settings are backed up live
+            if (firebaseDb || initFirebase()) {
+                try {
+                    await firebaseDb.ref('byeapp/users/' + finalUid).set(userRecord);
+                } catch (err) {
+                    console.warn('Firebase sync skipped:', err);
+                }
+            }
+
+            setStatus(`Saved to ByeApp Settings! Opening ByeApp... 🚀`, 'success');
+            setTimeout(goToByeApp, 500);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            spawnEmojiBackground();
+
+            if (hasActiveSession()) {
+                goToByeApp();
+                return;
+            }
+
+            initFirebase();
+
+            // Initialize default country (Sri Lanka +94) & prefill saved phone if available
+            applySelectedCountry(selectedCountry);
+            try {
+                const existing = JSON.parse(localStorage.getItem(BYEAPP_STORAGE_KEY) || '{}');
+                if (existing.profile) {
+                    if (existing.profile.name) {
+                        document.getElementById('displayNameInput').value = existing.profile.name;
+                    }
+                    if (existing.profile.countryKey) {
+                        const savedCountry = DEFAULT_COUNTRY_LIST.find(c => c.countryKey === existing.profile.countryKey);
+                        if (savedCountry) applySelectedCountry(savedCountry);
+                    }
+                    if (existing.profile.phone) {
+                        const prefix = '+' + selectedCountry.callingCode;
+                        const local = existing.profile.phone.startsWith(prefix)
+                            ? existing.profile.phone.slice(prefix.length)
+                            : existing.profile.phone;
+                        document.getElementById('phoneNumberInput').value = local;
+                    }
+                }
+            } catch (e) {}
+
+            // Country dropdown toggle & live search
+            const triggerBtn = document.getElementById('countryTriggerBtn');
+            const searchInput = document.getElementById('countrySearchInput');
+            const phoneInput = document.getElementById('phoneNumberInput');
+
+            triggerBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const dd = document.getElementById('countryDropdown');
+                if (dd.classList.contains('open')) {
+                    closeCountryDropdown();
+                } else {
+                    openCountryDropdown();
+                }
+            });
+
+            searchInput.addEventListener('input', (e) => {
+                renderCountryList(e.target.value);
+            });
+
+            phoneInput.addEventListener('input', handlePhoneInputTyping);
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', (e) => {
+                const group = document.getElementById('phoneFieldGroup');
+                if (group && !group.contains(e.target)) {
+                    closeCountryDropdown();
+                }
+            });
+
+            // Pre-load browser Google accounts in background
+            loadBrowserRegisteredAccounts();
+        });
+    </script>
+</body>
+</html>
