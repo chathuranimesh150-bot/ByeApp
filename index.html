@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>ByeApp</title>
-    <!-- Firebase Realtime Database SDKs -->
+    <!-- Firebase Realtime Database & Auth SDKs -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <style>
         :root {
@@ -76,6 +77,543 @@
             fill: currentColor;
             flex-shrink: 0;
             display: block;
+        }
+
+        /* =========================================================
+           EMBEDDED LOGIN SHELL STYLES
+           ========================================================= */
+        #byeappLoginShell {
+            position: fixed;
+            inset: 0;
+            z-index: 9500;
+            display: none;
+            flex-direction: column;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            background: radial-gradient(circle at 50% 20%, #153052 0%, #09111d 55%, #050910 100%);
+        }
+
+        #byeappLoginShell.active {
+            display: flex;
+        }
+
+        .login-top-bar {
+            height: 60px;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 18px;
+            position: relative;
+            z-index: 5;
+            flex-shrink: 0;
+        }
+
+        .login-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 900;
+            font-size: 1.2rem;
+        }
+
+        .login-brand-badge {
+            width: 36px;
+            height: 36px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent), #3b82f6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #041019;
+            font-weight: 900;
+            box-shadow: 0 0 18px var(--accent-glow);
+        }
+
+        .login-sync-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.74rem;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: var(--text-secondary);
+        }
+
+        .login-sync-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--warning);
+        }
+
+        .login-sync-dot.live {
+            background: var(--accent-secondary);
+            box-shadow: 0 0 8px var(--accent-secondary);
+        }
+
+        .auth-wrapper {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .auth-card {
+            width: 100%;
+            max-width: 430px;
+            background: rgba(18, 28, 42, 0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 24px;
+            padding: 26px 22px;
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            text-align: center;
+        }
+
+        .app-logo-hero {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto;
+            border-radius: 20px;
+            background: linear-gradient(135deg, #00e5ff, #2563eb);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            box-shadow: 0 10px 30px rgba(0, 229, 255, 0.35);
+        }
+
+        .auth-hero h1 {
+            font-size: 1.55rem;
+            font-weight: 900;
+            margin-top: 10px;
+        }
+
+        .auth-hero p {
+            font-size: 0.84rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            line-height: 1.4;
+        }
+
+        .field-group {
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            position: relative;
+        }
+
+        .field-label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 4px;
+        }
+
+        .field-label-row label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+        }
+
+        .req-badge {
+            font-size: 0.68rem;
+            font-weight: 800;
+            color: var(--accent);
+            background: rgba(0, 229, 255, 0.12);
+            border: 1px solid rgba(0, 229, 255, 0.25);
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .login-input-field {
+            width: 100%;
+            background: rgba(10, 16, 26, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px;
+            padding: 12px 14px;
+            color: var(--text-primary);
+            font-size: 0.92rem;
+            outline: none;
+        }
+
+        .login-input-field:focus {
+            border-color: var(--accent);
+        }
+
+        .phone-composite {
+            display: flex;
+            align-items: stretch;
+            background: rgba(10, 16, 26, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        .phone-composite:focus-within {
+            border-color: var(--accent);
+        }
+
+        .phone-composite.invalid {
+            border-color: var(--danger);
+        }
+
+        .country-trigger {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: none;
+            border-right: 1px solid rgba(255, 255, 255, 0.14);
+            padding: 0 12px;
+            color: var(--text-primary);
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.88rem;
+            min-height: 48px;
+            flex-shrink: 0;
+        }
+
+        .flag-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 18px;
+            border-radius: 4px;
+            overflow: hidden;
+            font-size: 1.05rem;
+            line-height: 1;
+        }
+
+        .flag-badge img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .calling-code-pill {
+            color: var(--accent);
+            font-weight: 800;
+        }
+
+        .phone-number-input {
+            flex: 1;
+            min-width: 0;
+            background: transparent;
+            border: none;
+            padding: 12px 14px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            font-weight: 600;
+            outline: none;
+        }
+
+        .country-detected-hint {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.74rem;
+            color: var(--text-secondary);
+            padding: 0 4px;
+        }
+
+        .country-dropdown {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            background: #0d1624;
+            border: 1px solid rgba(0, 229, 255, 0.3);
+            border-radius: 16px;
+            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.85);
+            z-index: 40;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .country-dropdown.open {
+            display: flex;
+        }
+
+        .country-search-box {
+            padding: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        }
+
+        .country-search-input {
+            width: 100%;
+            background: rgba(7, 12, 20, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 10px;
+            padding: 9px 12px;
+            color: var(--text-primary);
+            font-size: 0.85rem;
+            outline: none;
+        }
+
+        .country-list {
+            max-height: 210px;
+            overflow-y: auto;
+        }
+
+        .country-option {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            color: var(--text-primary);
+            cursor: pointer;
+            text-align: left;
+            font-size: 0.85rem;
+        }
+
+        .country-option:hover, .country-option.selected {
+            background: rgba(0, 229, 255, 0.12);
+        }
+
+        .country-option-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .country-option-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 600;
+        }
+
+        .country-option-code {
+            color: var(--accent);
+            font-weight: 800;
+            font-size: 0.82rem;
+        }
+
+        .social-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 2px;
+        }
+
+        .social-btn {
+            width: 100%;
+            border: none;
+            border-radius: 14px;
+            padding: 13px 16px;
+            font-size: 0.92rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .social-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .social-btn.google {
+            background: #ffffff;
+            color: #0f172a;
+        }
+
+        .social-btn.facebook {
+            background: #1877f2;
+            color: #ffffff;
+        }
+
+        .status-msg {
+            font-size: 0.82rem;
+            min-height: 20px;
+            font-weight: 600;
+        }
+
+        .status-msg.error { color: var(--danger); }
+        .status-msg.success { color: var(--accent-secondary); }
+        .status-msg.info { color: var(--accent); }
+
+        .footer-note {
+            font-size: 0.72rem;
+            color: var(--text-secondary);
+        }
+
+        .google-picker-card {
+            width: 100%;
+            max-width: 410px;
+            background: #ffffff;
+            color: #1f2937;
+            border-radius: 22px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .gp-header {
+            padding: 20px 22px 14px;
+            text-align: center;
+            border-bottom: 1px solid #e5e7eb;
+            position: relative;
+        }
+
+        .gp-close {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: none;
+            background: #f3f4f6;
+            color: #4b5563;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .gp-phone-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1d4ed8;
+            font-size: 0.76rem;
+            font-weight: 700;
+        }
+
+        .gp-account-list {
+            max-height: 220px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .gp-account-item {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 20px;
+            background: #ffffff;
+            border: none;
+            border-bottom: 1px solid #f3f4f6;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .gp-account-item:hover {
+            background: #f8fafc;
+        }
+
+        .gp-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2563eb, #06b6d4);
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .gp-account-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .gp-account-name {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .gp-account-email {
+            font-size: 0.78rem;
+            color: #4b5563;
+        }
+
+        .gp-actions {
+            padding: 14px 20px 18px;
+            background: #f9fafb;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .gp-browser-popup-btn {
+            width: 100%;
+            padding: 11px 14px;
+            border-radius: 12px;
+            border: 1px solid #d1d5db;
+            background: #ffffff;
+            color: #111827;
+            font-size: 0.86rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .gp-other-form {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-top: 6px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .gp-other-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .gp-other-input {
+            flex: 1;
+            min-width: 0;
+            padding: 9px 12px;
+            border-radius: 10px;
+            border: 1px solid #d1d5db;
+            font-size: 0.84rem;
+            color: #111827;
+        }
+
+        .gp-other-submit {
+            padding: 9px 14px;
+            border-radius: 10px;
+            border: none;
+            background: #1a73e8;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.84rem;
+            cursor: pointer;
         }
 
         /* Security PIN Lock Screen */
@@ -548,7 +1086,6 @@
             display: block;
         }
 
-        /* Media Duration & Upload Elapsed Pills */
         .media-duration-pill {
             position: absolute;
             top: 10px;
@@ -1073,6 +1610,10 @@
             justify-content: center;
             padding: 14px;
         }
+        #googleAccountModal.open {
+            z-index: 9700;
+            display: flex;
+        }
         .modal-backdrop.open { display: flex; }
 
         .modal-box {
@@ -1210,7 +1751,7 @@
             opacity: 0;
             pointer-events: none;
             transition: all 0.25s;
-            z-index: 300;
+            z-index: 9800;
             white-space: nowrap;
         }
         .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -1233,37 +1774,110 @@
 </head>
 <body>
 
-<script>
-    (function enforceLoginSession() {
-        const SESSION_KEY = 'byeapp_session_v1';
-        try {
-            const raw = localStorage.getItem(SESSION_KEY);
-            const session = raw ? JSON.parse(raw) : null;
-            if (!session || !session.uid || !session.email) {
-                const isEmbeddedPreview = (window.self !== window.top) ||
-                    window.location.protocol === 'blob:' ||
-                    window.location.protocol === 'about:' ||
-                    window.location.protocol === 'srcdoc:' ||
-                    window.location.protocol === 'data:';
-                if (isEmbeddedPreview) {
-                    const guestSession = {
-                        uid: 'byeapp_guest_' + Math.random().toString(36).slice(2, 9),
-                        name: 'Preview Guest',
-                        handle: '@guest.byeapp',
-                        email: 'guest@byeapp.local',
-                        phone: '',
-                        isGuestPreview: true
-                    };
-                    localStorage.setItem(SESSION_KEY, JSON.stringify(guestSession));
-                } else {
-                    window.location.replace('log.html');
-                }
-            }
-        } catch (e) {
-            console.warn('ByeApp session initialization fallback:', e);
-        }
-    })();
-</script>
+<!-- =========================================================
+     EMBEDDED LOGIN / SIGN-UP SHELL (NO EXTERNAL REDIRECT NEEDED)
+     ========================================================= -->
+<div id="byeappLoginShell" aria-label="ByeApp Login">
+    <header class="login-top-bar">
+        <div class="login-brand">
+            <div class="login-brand-badge">B</div>
+            <span>ByeApp</span>
+        </div>
+        <div class="login-sync-pill">
+            <span class="login-sync-dot" id="loginDbDot"></span>
+            <span id="loginDbStatusText">Connecting...</span>
+        </div>
+    </header>
+
+    <main class="auth-wrapper">
+        <section class="auth-card">
+            <div class="auth-hero">
+                <div class="app-logo-hero">🚀</div>
+                <h1>ByeApp ✨</h1>
+                <p>Enter your phone number &amp; choose your account to continue</p>
+            </div>
+
+            <div class="field-group">
+                <div class="field-label-row">
+                    <label for="displayNameInput">Your Name (Optional)</label>
+                </div>
+                <input type="text" id="displayNameInput" class="login-input-field" placeholder="Enter your name..." maxlength="60">
+            </div>
+
+            <div class="field-group" id="phoneFieldGroup">
+                <div class="field-label-row">
+                    <label for="phoneNumberInput">Phone Number</label>
+                    <span class="req-badge">Mandatory *</span>
+                </div>
+
+                <div class="phone-composite" id="phoneComposite">
+                    <button type="button" class="country-trigger" id="countryTriggerBtn">
+                        <span class="flag-badge" id="selectedFlagBadge">🇱🇰</span>
+                        <span class="calling-code-pill" id="selectedCallingCode">+94</span>
+                        <span style="font-size:0.7rem;color:var(--text-secondary);">▼</span>
+                    </button>
+                    <input
+                        type="tel"
+                        id="phoneNumberInput"
+                        class="phone-number-input"
+                        placeholder="77 123 4567"
+                        autocomplete="tel"
+                        required
+                    >
+                </div>
+
+                <div class="country-detected-hint">
+                    <span>Country: <strong id="selectedCountryName">Sri Lanka</strong> (<span id="selectedCountryIso">LK</span>)</span>
+                    <span id="phoneDigitCounter">Required</span>
+                </div>
+
+                <div class="country-dropdown" id="countryDropdown">
+                    <div class="country-search-box">
+                        <input type="text" id="countrySearchInput" class="country-search-input" placeholder="Search country or code...">
+                    </div>
+                    <div class="country-list" id="countryListContainer"></div>
+                </div>
+            </div>
+
+            <div class="social-buttons">
+                <button type="button" class="social-btn google" id="googleBtn" onclick="handleGoogleButtonClick()">
+                    <span>Continue with Google Account</span>
+                </button>
+                <button type="button" class="social-btn facebook" id="facebookBtn" onclick="handleFacebookSignUp()">
+                    <span>Continue with Facebook Account</span>
+                </button>
+            </div>
+
+            <div class="status-msg" id="authStatusMsg"></div>
+            <p class="footer-note">Auto-saves to ByeApp Settings &amp; opens ByeApp</p>
+        </section>
+    </main>
+</div>
+
+<!-- Google Account Chooser Modal -->
+<div class="modal-backdrop" id="googleAccountModal">
+    <div class="google-picker-card">
+        <div class="gp-header">
+            <button type="button" class="gp-close" onclick="closeGoogleAccountModal()">✕</button>
+            <h2>Choose an account</h2>
+            <p style="font-size:0.82rem;color:#4b5563;margin-top:4px;">to continue to <strong>ByeApp</strong></p>
+            <div class="gp-phone-chip" id="gpPhoneChip">🇱🇰 +94</div>
+        </div>
+        <div class="gp-account-list" id="gpAccountList"></div>
+        <div class="gp-actions">
+            <button type="button" class="gp-browser-popup-btn" onclick="triggerFirebaseGooglePopup()">
+                Sign in with Google Popup
+            </button>
+            <form class="gp-other-form" onsubmit="submitCustomGoogleEmail(event)">
+                <label style="font-size:0.75rem;font-weight:700;color:#4b5563;" for="customGmailInput">Or enter your Gmail address:</label>
+                <div class="gp-other-row">
+                    <input type="email" id="customGmailInput" class="gp-other-input" placeholder="yourname@gmail.com" required>
+                    <button type="submit" class="gp-other-submit">Continue</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 <!-- ByeApp PIN Lock Screen -->
 <div id="lockScreen">
@@ -1420,7 +2034,7 @@
             </div>
         </section>
 
-        <!-- 3. WATCH & CHANNELS VIEW (CLEAN PLAYER WITHOUT DEFAULT ANIMATION) -->
+        <!-- 3. WATCH & CHANNELS VIEW -->
         <section class="view-pane" id="watch-view">
             <div class="content-column">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -1518,7 +2132,6 @@
             <div class="content-column">
                 <h2>ByeApp Settings</h2>
 
-                <!-- Account & Profile Details -->
                 <div class="card">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
                         <div>
@@ -1548,7 +2161,6 @@
                     </div>
                 </div>
 
-                <!-- Linked Devices (ByeApp Web & QR Code Scanner) -->
                 <div class="card">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
                         <div>
@@ -1563,7 +2175,6 @@
                     <div id="linkedDevicesList" style="display:flex;flex-direction:column;gap:8px;"></div>
                 </div>
 
-                <!-- Appearance & Chat Wallpaper -->
                 <div class="card">
                     <h4 style="margin-bottom:10px;">Appearance &amp; Chat Wallpaper</h4>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
@@ -1586,7 +2197,6 @@
                     </div>
                 </div>
 
-                <!-- WhatsApp & Facebook Style Privacy & Controls -->
                 <div class="card">
                     <h4 style="margin-bottom:6px;">Privacy, Audience &amp; Controls</h4>
                     <div class="setting-row">
@@ -1681,7 +2291,6 @@
                     </div>
                 </div>
 
-                <!-- Backup & Reset -->
                 <div class="card">
                     <h4 style="margin-bottom:10px;">ByeApp Backup &amp; Reset</h4>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1822,7 +2431,6 @@
             <button type="button" class="chip-btn" id="tabGenQrBtn" onclick="switchLinkDeviceTab('generate')" style="flex:1;justify-content:center;">🔗 Web Pairing QR</button>
         </div>
 
-        <!-- Tab 1: Scan QR Code from another device -->
         <div id="linkTabScan" style="display:flex;flex-direction:column;gap:10px;">
             <p style="font-size:0.8rem;color:var(--text-secondary);">Open <strong>ByeApp Settings &rarr; Show Web QR Code</strong> on your other browser/device and scan it below or enter the 6-digit pairing code.</p>
             <div class="qr-scanner-viewport">
@@ -1847,7 +2455,6 @@
             </div>
         </div>
 
-        <!-- Tab 2: Show QR Code on this Web Browser to link to your phone -->
         <div id="linkTabGenerate" style="display:none;flex-direction:column;gap:10px;text-align:center;">
             <p style="font-size:0.8rem;color:var(--text-secondary);">Scan this QR code from your logged-in ByeApp device (Settings &rarr; Link a Device) or enter the 6-digit code below.</p>
             <div class="qr-canvas-frame">
@@ -1866,15 +2473,51 @@
 <div class="toast" id="toastEl">ByeApp Saved!</div>
 
 <script>
-const FIREBASE_DB_URL = 'https://byeapp-40552-default-rtdb.firebaseio.com';
+const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBqL10yes2r2WxHkVz771INgHiy9cgzgjw",
+    authDomain: "byeapp-40552.firebaseapp.com",
+    databaseURL: "https://byeapp-40552-default-rtdb.firebaseio.com",
+    projectId: "byeapp-40552",
+    storageBucket: "byeapp-40552.firebasestorage.app",
+    messagingSenderId: "615836155236",
+    appId: "1:615836155236:web:c3ccfb3dbf7eb00f254e71",
+    measurementId: "G-BEM0GEP5DY"
+};
+
+const FIREBASE_DB_URL = FIREBASE_CONFIG.databaseURL;
 const BYEAPP_STORAGE_KEY = 'byeapp_state_v2';
 const BYEAPP_BACKEND_KEY = 'byeapp_backend_url';
 const BYEAPP_SESSION_KEY = 'byeapp_session_v1';
+const BYEAPP_KNOWN_ACCOUNTS_KEY = 'byeapp_browser_google_accounts_v1';
 const DB_NAME = 'ByeAppDB';
 const STORE_NAME = 'byeapp_media';
 
+const COUNTRIES = [
+    { countryKey: "LK", label: "Sri Lanka", callingCode: "94" },
+    { countryKey: "IN", label: "India", callingCode: "91" },
+    { countryKey: "US", label: "United States", callingCode: "1" },
+    { countryKey: "GB", label: "United Kingdom", callingCode: "44" },
+    { countryKey: "AU", label: "Australia", callingCode: "61" },
+    { countryKey: "CA", label: "Canada", callingCode: "1" },
+    { countryKey: "AE", label: "United Arab Emirates", callingCode: "971" },
+    { countryKey: "SG", label: "Singapore", callingCode: "65" },
+    { countryKey: "MY", label: "Malaysia", callingCode: "60" },
+    { countryKey: "DE", label: "Germany", callingCode: "49" },
+    { countryKey: "FR", label: "France", callingCode: "33" },
+    { countryKey: "JP", label: "Japan", callingCode: "81" },
+    { countryKey: "KR", label: "South Korea", callingCode: "82" },
+    { countryKey: "SA", label: "Saudi Arabia", callingCode: "966" },
+    { countryKey: "QA", label: "Qatar", callingCode: "974" },
+    { countryKey: "NZ", label: "New Zealand", callingCode: "64" },
+    { countryKey: "ZA", label: "South Africa", callingCode: "27" },
+    { countryKey: "PK", label: "Pakistan", callingCode: "92" },
+    { countryKey: "BD", label: "Bangladesh", callingCode: "880" },
+    { countryKey: "NP", label: "Nepal", callingCode: "977" }
+];
+
 let idb = null;
 let firebaseDb = null;
+let firebaseAuth = null;
 let isCloudConnected = false;
 let toastTimer = null;
 let registeredMembers = [];
@@ -1884,22 +2527,329 @@ let presenceMap = {};
 let presenceHeartbeatTimer = null;
 let timeRefreshTimer = null;
 let feedVideoObserver = null;
+let selectedCountry = COUNTRIES[0];
+let cachedAccounts = [];
+
+function safeParseJson(raw, fallback) {
+    try {
+        if (!raw) return fallback;
+        return JSON.parse(raw);
+    } catch (e) {
+        return fallback;
+    }
+}
 
 function getSession() {
     try {
-        return JSON.parse(localStorage.getItem(BYEAPP_SESSION_KEY) || 'null');
+        const s = JSON.parse(localStorage.getItem(BYEAPP_SESSION_KEY) || 'null');
+        if (s && s.uid && s.email) return s;
+        return null;
     } catch (e) {
         return null;
     }
 }
 
-/* =========================================================
-   AUTHENTICATED LOGGED-IN USER CHECK (STRICT GLOBAL FILTER)
-   ========================================================= */
 function isAuthenticatedLoggedInUser(uid) {
     const cleanUid = String(uid || '').trim();
     if (!cleanUid || cleanUid.startsWith('byeapp_guest_')) return false;
     return true;
+}
+
+/* =========================================================
+   UNIFIED LOGIN SHELL CONTROLLER (NO PAGE REDIRECT ERROR)
+   ========================================================= */
+function setLoginStatus(msg, type = '') {
+    const el = document.getElementById('authStatusMsg');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'status-msg' + (type ? ' ' + type : '');
+}
+
+function getCountryFlagEmoji(iso) {
+    const code = String(iso || 'LK').toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code)) return '🌍';
+    return String.fromCodePoint(...[...code].map(c => 127397 + c.charCodeAt(0)));
+}
+
+function renderFlagHtml(iso, label) {
+    const lower = String(iso || 'lk').toLowerCase();
+    const emoji = getCountryFlagEmoji(iso);
+    return `<img src="https://flagcdn.com/${lower}.svg" alt="${escapeHtml(label)}" onerror="this.parentElement.textContent='${emoji}'">`;
+}
+
+function applyCountry(c) {
+    selectedCountry = c;
+    const flagEl = document.getElementById('selectedFlagBadge');
+    const codeEl = document.getElementById('selectedCallingCode');
+    const nameEl = document.getElementById('selectedCountryName');
+    const isoEl = document.getElementById('selectedCountryIso');
+    if (flagEl) flagEl.innerHTML = renderFlagHtml(c.countryKey, c.label);
+    if (codeEl) codeEl.textContent = '+' + c.callingCode;
+    if (nameEl) nameEl.textContent = c.label;
+    if (isoEl) isoEl.textContent = c.countryKey;
+}
+
+function renderCountryList(q = '') {
+    const filter = String(q || '').trim().toLowerCase().replace(/^\+/, '');
+    const box = document.getElementById('countryListContainer');
+    if (!box) return;
+    const matches = COUNTRIES.filter(c =>
+        !filter ||
+        c.label.toLowerCase().includes(filter) ||
+        c.countryKey.toLowerCase().includes(filter) ||
+        c.callingCode.startsWith(filter)
+    );
+    box.innerHTML = matches.map(c => `
+        <button type="button" class="country-option ${c.countryKey === selectedCountry.countryKey ? 'selected' : ''}" data-iso="${c.countryKey}">
+            <span class="country-option-left">
+                <span class="flag-badge">${renderFlagHtml(c.countryKey, c.label)}</span>
+                <span class="country-option-name">${escapeHtml(c.label)}</span>
+            </span>
+            <span class="country-option-code">+${c.callingCode}</span>
+        </button>
+    `).join('');
+
+    box.querySelectorAll('.country-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const found = COUNTRIES.find(x => x.countryKey === btn.dataset.iso);
+            if (found) applyCountry(found);
+            const dd = document.getElementById('countryDropdown');
+            if (dd) dd.classList.remove('open');
+        });
+    });
+}
+
+function validatePhone() {
+    const input = document.getElementById('phoneNumberInput');
+    const composite = document.getElementById('phoneComposite');
+    if (!input || !composite) return null;
+    let digits = input.value.replace(/\D/g, '');
+    if (digits.startsWith('0') && digits.length >= 9) {
+        digits = digits.slice(1);
+    }
+    if (digits.length < 6 || digits.length > 15) {
+        composite.classList.add('invalid');
+        setLoginStatus('Please enter a valid phone number (at least 6 digits).', 'error');
+        input.focus();
+        return null;
+    }
+    composite.classList.remove('invalid');
+    return {
+        fullPhone: `+${selectedCountry.callingCode}${digits}`,
+        formattedPhone: `+${selectedCountry.callingCode} ${digits}`,
+        localDigits: digits,
+        callingCode: selectedCountry.callingCode,
+        countryKey: selectedCountry.countryKey,
+        countryLabel: selectedCountry.label,
+        countryFlag: getCountryFlagEmoji(selectedCountry.countryKey)
+    };
+}
+
+async function loadAccounts() {
+    const map = new Map();
+    const add = (acc) => {
+        if (!acc || !acc.email) return;
+        const email = String(acc.email).trim().toLowerCase();
+        if (!email.includes('@')) return;
+        map.set(email, {
+            email,
+            name: acc.name || email.split('@')[0],
+            uid: acc.uid || ''
+        });
+    };
+    const list = safeParseJson(localStorage.getItem(BYEAPP_KNOWN_ACCOUNTS_KEY), []);
+    if (Array.isArray(list)) list.forEach(add);
+
+    const st = safeParseJson(localStorage.getItem(BYEAPP_STORAGE_KEY), {});
+    if (st.profile && st.profile.email && isAuthenticatedLoggedInUser(st.profile.uid)) {
+        add({ email: st.profile.email, name: st.profile.name, uid: st.profile.uid });
+    }
+
+    cachedAccounts = Array.from(map.values());
+    return cachedAccounts;
+}
+
+async function handleGoogleButtonClick() {
+    const phoneInfo = validatePhone();
+    if (!phoneInfo) return;
+    const list = await loadAccounts();
+    const chip = document.getElementById('gpPhoneChip');
+    if (chip) chip.textContent = `${phoneInfo.countryFlag} ${phoneInfo.formattedPhone}`;
+
+    const listEl = document.getElementById('gpAccountList');
+    if (listEl) {
+        listEl.innerHTML = list.length
+            ? list.map((acc, idx) => `
+                <button type="button" class="gp-account-item" onclick="selectAccount(${idx})">
+                    <div class="gp-avatar">${escapeHtml((acc.name || 'G').slice(0, 2).toUpperCase())}</div>
+                    <div class="gp-account-info">
+                        <div class="gp-account-name">${escapeHtml(acc.name)}</div>
+                        <div class="gp-account-email">${escapeHtml(acc.email)}</div>
+                    </div>
+                </button>
+            `).join('')
+            : `<div style="padding:16px;text-align:center;color:#4b5563;font-size:0.82rem;">Enter your Gmail below or sign in with Google Popup.</div>`;
+    }
+
+    const modal = document.getElementById('googleAccountModal');
+    if (modal) modal.classList.add('open');
+}
+
+function closeGoogleAccountModal() {
+    const modal = document.getElementById('googleAccountModal');
+    if (modal) modal.classList.remove('open');
+}
+
+async function selectAccount(idx) {
+    const acc = cachedAccounts[idx];
+    if (!acc) return;
+    closeGoogleAccountModal();
+    await finishLogin({ provider: 'google', email: acc.email, name: acc.name, uid: acc.uid });
+}
+
+async function triggerFirebaseGooglePopup() {
+    if (!validatePhone()) return;
+    connectFirebaseBackend();
+    if (!firebaseAuth) {
+        setLoginStatus('Enter your Gmail address below to continue.', 'info');
+        return;
+    }
+    try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const res = await firebaseAuth.signInWithPopup(provider);
+        if (res && res.user && res.user.email) {
+            closeGoogleAccountModal();
+            await finishLogin({
+                provider: 'google',
+                email: res.user.email,
+                name: res.user.displayName || res.user.email.split('@')[0],
+                uid: res.user.uid
+            });
+        }
+    } catch (e) {
+        setLoginStatus('Use the Gmail input box below to continue.', 'info');
+    }
+}
+
+async function submitCustomGoogleEmail(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const input = document.getElementById('customGmailInput');
+    const email = input ? input.value.trim().toLowerCase() : '';
+    if (!email) return;
+    closeGoogleAccountModal();
+    await finishLogin({
+        provider: 'google',
+        email,
+        name: email.split('@')[0],
+        uid: ''
+    });
+}
+
+async function handleFacebookSignUp() {
+    const phoneInfo = validatePhone();
+    if (!phoneInfo) return;
+    const nameInput = document.getElementById('displayNameInput');
+    const typedName = nameInput ? nameInput.value.trim() : '';
+    const finalName = typedName || ('FB User ' + phoneInfo.localDigits.slice(-4));
+    await finishLogin({
+        provider: 'facebook',
+        email: `fb.${phoneInfo.localDigits}@byeapp.local`,
+        name: finalName,
+        uid: ''
+    });
+}
+
+async function finishLogin({ provider, email, name, uid }) {
+    const phoneInfo = validatePhone();
+    if (!phoneInfo) return;
+
+    const nameInput = document.getElementById('displayNameInput');
+    const typedName = nameInput ? nameInput.value.trim() : '';
+    const finalName = typedName || name || email.split('@')[0];
+    const slug = email.split('@')[0].replace(/[^a-z0-9]/g, '') || 'user';
+    const finalUid = uid || `u_${provider}_${slug}_${phoneInfo.localDigits.slice(-4)}`;
+    const handle = '@' + slug.slice(0, 20);
+
+    const sessionPayload = {
+        uid: finalUid,
+        name: finalName,
+        handle,
+        email,
+        phone: phoneInfo.fullPhone,
+        phoneFormatted: phoneInfo.formattedPhone,
+        countryKey: phoneInfo.countryKey,
+        countryLabel: phoneInfo.countryLabel,
+        countryFlag: phoneInfo.countryFlag,
+        provider,
+        loggedInAt: Date.now()
+    };
+
+    try {
+        localStorage.setItem(BYEAPP_SESSION_KEY, JSON.stringify(sessionPayload));
+    } catch (e) {
+        console.warn('Session storage fallback:', e);
+    }
+
+    try {
+        const list = safeParseJson(localStorage.getItem(BYEAPP_KNOWN_ACCOUNTS_KEY), []);
+        const next = [
+            { email, name: finalName, uid: finalUid },
+            ...(Array.isArray(list) ? list.filter(x => x.email !== email) : [])
+        ].slice(0, 10);
+        localStorage.setItem(BYEAPP_KNOWN_ACCOUNTS_KEY, JSON.stringify(next));
+    } catch (e) {}
+
+    state.profile = {
+        ...state.profile,
+        uid: finalUid,
+        name: finalName,
+        handle,
+        email,
+        phone: phoneInfo.fullPhone,
+        countryKey: phoneInfo.countryKey,
+        countryLabel: phoneInfo.countryLabel,
+        showPresence: true
+    };
+    saveState();
+
+    connectFirebaseBackend();
+    if (firebaseDb) {
+        try {
+            await firebaseDb.ref('byeapp/users/' + finalUid).set({
+                uid: finalUid,
+                name: finalName,
+                handle,
+                email,
+                phone: phoneInfo.fullPhone,
+                countryKey: phoneInfo.countryKey,
+                countryLabel: phoneInfo.countryLabel,
+                provider,
+                isOnline: true,
+                lastSeen: Date.now()
+            });
+        } catch (e) {}
+    }
+
+    setLoginStatus('Logged in! Opening ByeApp...', 'success');
+    showLoginShell(false);
+    loadSettingsUI();
+    await renderUserAvatars();
+    renderStudioStats();
+    startPresenceTracking();
+    updateOwnPresence(true);
+    switchView('feed');
+    await renderFeed();
+    renderStories();
+    renderContacts();
+    renderWatchSection();
+    showToast('Welcome to ByeApp, ' + finalName + '!');
+}
+
+function showLoginShell(show) {
+    const shell = document.getElementById('byeappLoginShell');
+    if (!shell) return;
+    shell.classList.toggle('active', Boolean(show));
 }
 
 function logoutByeApp() {
@@ -1915,19 +2865,11 @@ function logoutByeApp() {
             }).catch(() => {});
         }
         localStorage.removeItem(BYEAPP_SESSION_KEY);
-        const isEmbeddedPreview = (window.self !== window.top) ||
-            window.location.protocol === 'blob:' ||
-            window.location.protocol === 'about:' ||
-            window.location.protocol === 'srcdoc:' ||
-            window.location.protocol === 'data:';
-        if (isEmbeddedPreview) {
-            location.reload();
-        } else {
-            window.location.replace('log.html');
-        }
-    } catch (e) {
-        location.reload();
-    }
+    } catch (e) {}
+
+    closeGoogleAccountModal();
+    setLoginStatus('Logged out. Enter your details to sign in again.', 'info');
+    showLoginShell(true);
 }
 
 /* =========================================================
@@ -2207,10 +3149,10 @@ const sessionUser = getSession();
 
 const defaultState = {
     profile: {
-        uid: sessionUser ? sessionUser.uid : ('byeapp_guest_' + Date.now()),
+        uid: sessionUser ? sessionUser.uid : '',
         name: sessionUser ? sessionUser.name : 'ByeApp User',
         handle: sessionUser ? sessionUser.handle : '@byeapp.user',
-        email: sessionUser ? sessionUser.email : 'user@byeapp.local',
+        email: sessionUser ? sessionUser.email : '',
         phone: sessionUser ? sessionUser.phone : '',
         bio: '',
         avatarKey: '',
@@ -2249,8 +3191,7 @@ function structuredCloneSafe(obj) {
 
 function loadInitialState() {
     try {
-        const raw = localStorage.getItem(BYEAPP_STORAGE_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
+        const parsed = safeParseJson(localStorage.getItem(BYEAPP_STORAGE_KEY), {});
         const mergedProfile = {
             ...defaultState.profile,
             ...(parsed.profile || {})
@@ -2262,6 +3203,9 @@ function loadInitialState() {
             if (sessionUser.handle) mergedProfile.handle = sessionUser.handle;
             if (sessionUser.email) mergedProfile.email = sessionUser.email;
             if (sessionUser.phone) mergedProfile.phone = sessionUser.phone;
+        } else {
+            mergedProfile.uid = '';
+            mergedProfile.email = '';
         }
 
         const contacts = Array.isArray(parsed.contacts) && parsed.contacts.length
@@ -2741,8 +3685,13 @@ function generateWebPairingQr() {
                 try {
                     localStorage.setItem(BYEAPP_SESSION_KEY, JSON.stringify(val.session));
                 } catch (e) {}
+                state.profile = { ...state.profile, ...val.session };
+                saveState();
+                showLoginShell(false);
+                closeLinkDeviceModal();
+                renderUserAvatars();
+                renderStudioStats();
                 showToast('ByeApp Web Connected!');
-                setTimeout(() => location.reload(), 700);
             }
         }, () => {});
     }
@@ -3078,6 +4027,11 @@ function handleChatKey(e) {
 }
 
 function sendChatMessage() {
+    if (!isAuthenticatedLoggedInUser(state.profile.uid)) {
+        showToast('Please log in first to send messages');
+        showLoginShell(true);
+        return;
+    }
     const input = document.getElementById('chatMsgInput');
     const text = input.value.trim();
     if (!text) return;
@@ -3099,7 +4053,7 @@ function sendChatMessage() {
     renderMessages();
     renderContacts();
 
-    if (state.activeChatId === 'byeapp_global_room' && firebaseDb && isAuthenticatedLoggedInUser(state.profile.uid)) {
+    if (state.activeChatId === 'byeapp_global_room' && firebaseDb) {
         firebaseDb.ref('byeapp/global_chat').push({
             senderUid: state.profile.uid,
             sender: state.profile.name,
@@ -3114,6 +4068,12 @@ async function sendChatImage(e) {
     const input = e && e.target;
     const file = input && input.files && input.files[0];
     if (!file) return;
+    if (!isAuthenticatedLoggedInUser(state.profile.uid)) {
+        showToast('Please log in first to send photos');
+        showLoginShell(true);
+        input.value = '';
+        return;
+    }
     const id = 'byeapp_cimg_' + Date.now();
     const mediaKey = 'byeapp_media_' + id;
     const blobUrl = URL.createObjectURL(file);
@@ -3240,6 +4200,7 @@ function clearQuickMedia() {
 async function publishQuickPost() {
     if (!isAuthenticatedLoggedInUser(state.profile.uid)) {
         showToast('Please log in with a registered account to publish globally');
+        showLoginShell(true);
         return;
     }
     const text = document.getElementById('quickPostText').value.trim();
@@ -3577,6 +4538,8 @@ async function handleModalUrlPreview() {
 async function submitCreatorModal() {
     if (!isAuthenticatedLoggedInUser(state.profile.uid)) {
         showToast('Please log in with a registered account to publish globally');
+        closeModal('createModal');
+        showLoginShell(true);
         return;
     }
     const title = document.getElementById('modalTitleInput').value.trim();
@@ -3718,7 +4681,7 @@ async function submitCreatorModal() {
 }
 
 /* =========================================================
-   WATCH & CHANNELS (NO DEFAULT ANIMATION / ONLY REAL VIDEOS)
+   WATCH & CHANNELS
    ========================================================= */
 let playbackRate = 1;
 
@@ -3943,10 +4906,11 @@ function saveProfileSettings() {
     state.profile.bio = bio;
 
     saveState();
-    if (sessionUser) {
+    const curSession = getSession();
+    if (curSession) {
         try {
             localStorage.setItem(BYEAPP_SESSION_KEY, JSON.stringify({
-                ...sessionUser,
+                ...curSession,
                 name: state.profile.name,
                 handle: state.profile.handle,
                 phone: state.profile.phone
@@ -4059,12 +5023,21 @@ function connectFirebaseBackend() {
     try {
         if (!window.firebase || !firebase.apps) return;
         if (!firebase.apps.length) {
-            firebase.initializeApp({ databaseURL: FIREBASE_DB_URL });
+            firebase.initializeApp(FIREBASE_CONFIG);
         }
         firebaseDb = firebase.database();
+        if (firebase.auth) firebaseAuth = firebase.auth();
         isCloudConnected = true;
-        document.getElementById('syncDot').classList.add('live');
-        document.getElementById('syncStatusText').textContent = 'ByeApp Live';
+
+        const syncDot = document.getElementById('syncDot');
+        const syncText = document.getElementById('syncStatusText');
+        if (syncDot) syncDot.classList.add('live');
+        if (syncText) syncText.textContent = 'ByeApp Live';
+
+        const lDot = document.getElementById('loginDbDot');
+        const lText = document.getElementById('loginDbStatusText');
+        if (lDot) lDot.classList.add('live');
+        if (lText) lText.textContent = 'ByeApp Live';
 
         startPresenceTracking();
 
@@ -4116,7 +5089,6 @@ function connectFirebaseBackend() {
             }, () => {});
         }
 
-        // Listen to live Online & Last Seen presence map
         firebaseDb.ref('byeapp/presence').on('value', (snap) => {
             const val = snap.val();
             presenceMap = (val && typeof val === 'object') ? val : {};
@@ -4139,7 +5111,6 @@ function connectFirebaseBackend() {
             }
         }, () => {});
 
-        // Sync global logged-in users list
         firebaseDb.ref('byeapp/users').on('value', (snap) => {
             const val = snap.val();
             membersByUid = {};
@@ -4159,7 +5130,6 @@ function connectFirebaseBackend() {
             if (!playingVideo) renderFeed();
         }, () => {});
 
-        // Sync Global Chat Room
         firebaseDb.ref('byeapp/global_chat').limitToLast(60).on('value', (snap) => {
             const val = snap.val();
             if (!val) {
@@ -4179,7 +5149,6 @@ function connectFirebaseBackend() {
             renderContacts();
         }, () => {});
 
-        // Sync Global Posts, Photos, Reels, and Videos for all logged-in users worldwide
         firebaseDb.ref('byeapp/posts').limitToLast(100).on('value', (snap) => {
             const val = snap.val();
             const cloudPosts = val
@@ -4210,7 +5179,6 @@ function connectFirebaseBackend() {
             renderStudioStats();
         }, () => {});
 
-        // Sync Global Watch Videos
         firebaseDb.ref('byeapp/videos').limitToLast(60).on('value', (snap) => {
             const val = snap.val();
             const cloudVideos = val
@@ -4234,7 +5202,6 @@ function connectFirebaseBackend() {
             renderStudioStats();
         }, () => {});
 
-        // Sync Global 24h Stories
         firebaseDb.ref('byeapp/stories').limitToLast(40).on('value', (snap) => {
             const val = snap.val();
             const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -4302,35 +5269,82 @@ function escapeHtml(str) {
     }[m]));
 }
 
-window.addEventListener('DOMContentLoaded', async () => {
-    await initMediaDB();
+function initLoginShellEvents() {
+    applyCountry(selectedCountry);
+    const trigger = document.getElementById('countryTriggerBtn');
+    const dd = document.getElementById('countryDropdown');
+    const search = document.getElementById('countrySearchInput');
+    const phoneInput = document.getElementById('phoneNumberInput');
 
-    if (state.profile.theme && state.profile.theme !== 'cyan') {
-        document.documentElement.setAttribute('data-theme', state.profile.theme);
+    if (trigger && dd) {
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            dd.classList.toggle('open');
+            if (dd.classList.contains('open')) {
+                renderCountryList('');
+                if (search) setTimeout(() => search.focus(), 20);
+            }
+        });
     }
-    if (state.profile.pin) {
-        document.getElementById('lockScreen').classList.add('active');
+
+    if (search) {
+        search.addEventListener('input', (e) => renderCountryList(e.target.value));
     }
 
-    loadSettingsUI();
-    await renderUserAvatars();
-    updateNotificationBadge();
-    renderStories();
-    await renderFeed();
-    renderContacts();
-    selectChatThread(state.activeChatId);
-    document.getElementById('chats-view').classList.remove('thread-open');
-    await renderWatchSection();
-    renderStudioStats();
-    connectFirebaseBackend();
+    if (phoneInput) {
+        phoneInput.addEventListener('input', () => {
+            const comp = document.getElementById('phoneComposite');
+            if (comp) comp.classList.remove('invalid');
+            setLoginStatus('');
+        });
+    }
 
-    timeRefreshTimer = setInterval(() => {
-        renderContacts();
-        if (document.getElementById('feed-view').classList.contains('active')) {
-            const playingVideo = Array.from(document.querySelectorAll('#feedStream video')).some(v => !v.paused);
-            if (!playingVideo) renderFeed();
+    document.addEventListener('click', (e) => {
+        const phoneGroup = document.getElementById('phoneFieldGroup');
+        if (dd && phoneGroup && !phoneGroup.contains(e.target)) {
+            dd.classList.remove('open');
         }
-    }, 30000);
+    });
+}
+
+window.addEventListener('DOMContentLoaded', async () => {
+    try {
+        await initMediaDB();
+        initLoginShellEvents();
+
+        if (state.profile.theme && state.profile.theme !== 'cyan') {
+            document.documentElement.setAttribute('data-theme', state.profile.theme);
+        }
+        if (state.profile.pin) {
+            document.getElementById('lockScreen').classList.add('active');
+        }
+
+        const activeSession = getSession();
+        showLoginShell(!activeSession);
+
+        loadSettingsUI();
+        await renderUserAvatars();
+        updateNotificationBadge();
+        renderStories();
+        await renderFeed();
+        renderContacts();
+        selectChatThread(state.activeChatId);
+        document.getElementById('chats-view').classList.remove('thread-open');
+        await renderWatchSection();
+        renderStudioStats();
+        connectFirebaseBackend();
+
+        timeRefreshTimer = setInterval(() => {
+            renderContacts();
+            if (document.getElementById('feed-view').classList.contains('active')) {
+                const playingVideo = Array.from(document.querySelectorAll('#feedStream video')).some(v => !v.paused);
+                if (!playingVideo) renderFeed();
+            }
+        }, 30000);
+    } catch (bootErr) {
+        console.error('ByeApp initialization error:', bootErr);
+        showLoginShell(true);
+    }
 });
 </script>
 </body>
