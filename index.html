@@ -2092,9 +2092,13 @@
                                     <span>VibeFlick</span>
                                     <input type="file" accept="video/*" hidden onchange="handleQuickFile(event, 'reel')">
                                 </label>
-                                <button type="button" class="chip-btn" onclick="openCreateModal('video')">
+                                <label class="chip-btn">
                                     <svg class="ui-icon" viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
                                     <span>Video</span>
+                                    <input type="file" accept="video/*" hidden onchange="handleQuickFile(event, 'video')">
+                                </label>
+                                <button type="button" class="chip-btn" onclick="openCreateModal('video')" title="Upload Video via Studio or URL">
+                                    <span>+ Studio</span>
                                 </button>
                             </div>
                             <button type="button" class="primary-btn" id="quickPublishBtn" onclick="publishQuickPost()">Publish Globally</button>
@@ -3592,7 +3596,7 @@ function saveBlobToIDB(key, blob) {
 
 function getBlobFromIDB(key) {
     return new Promise((resolve) => {
-        if (!idb) return resolve(null);
+        if (!idb || !key) return resolve(null);
         try {
             const tx = idb.transaction(STORE_NAME, 'readonly');
             const req = tx.objectStore(STORE_NAME).get(key);
@@ -3605,24 +3609,84 @@ function getBlobFromIDB(key) {
 }
 
 function deleteBlobFromIDB(key) {
-    if (!idb || !key) return;
-    try {
-        const tx = idb.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).delete(key);
-    } catch (e) {}
+    return new Promise((resolve) => {
+        if (!idb || !key) return resolve(false);
+        try {
+            const tx = idb.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).delete(key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+        } catch (e) {
+            resolve(false);
+        }
+    });
 }
 
-async function uploadMediaToFirebaseStorage(fileOrBlob, folder, itemId, extHint = '') {
+async function uploadMediaToFirebaseStorage(fileOrBlob, folder, itemId, extHint = '', onProgress = null) {
     ensureFirebaseInit();
     if (!firebaseStorage || !fileOrBlob) return '';
     try {
         const mime = fileOrBlob.type || 'video/mp4';
-        const inferredExt = extHint || (mime.includes('webm') ? 'webm' : mime.includes('ogg') ? 'ogg' : mime.includes('png') ? 'png' : mime.includes('jpeg') || mime.includes('jpg') ? 'jpg' : 'mp4');
+        const inferredExt = extHint || (mime.includes('webm') ? 'webm' : mime.includes('ogg') ? 'ogg' : mime.includes('quicktime') ? 'mov' : mime.includes('png') ? 'png' : mime.includes('jpeg') || mime.includes('jpg') ? 'jpg' : 'mp4');
         const uidPart = isAuthenticatedLoggedInUser(state.profile.uid) ? state.profile.uid : 'public';
         const storagePath = `byeapp/${folder}/${uidPart}/${itemId}.${inferredExt}`;
         const ref = firebaseStorage.ref().child(storagePath);
-        const snap = await ref.put(fileOrBlob, { contentType: mime });
-        const downloadUrl = await snap.ref.getDownloadURL();
+
+        if (firebaseAuth && !firebaseAuth.currentUser && firebaseAuth.signInAnonymously) {
+            await Promise.race([
+                firebaseAuth.signInAnonymously().catch(() => {}),
+                new Promise(r => setTimeout(r, 2500))
+            ]);
+        }
+
+        const downloadUrl = await new Promise((resolve, reject) => {
+            let settled = false;
+            let lastTransferred = 0;
+            const uploadTask = ref.put(fileOrBlob, {
+                contentType: mime,
+                cacheControl: 'public,max-age=31536000'
+            });
+
+            // Abort Storage hang if 0% or stalled for >5s (CORS / rules block) so fallback runs immediately
+            const stallTimer = setTimeout(() => {
+                if (!settled && lastTransferred === 0) {
+                    settled = true;
+                    try { uploadTask.cancel(); } catch (e) {}
+                    reject(new Error('Storage upload stalled at 0%'));
+                }
+            }, 5000);
+
+            uploadTask.on(
+                'state_changed',
+                (snapshot) => {
+                    lastTransferred = snapshot.bytesTransferred || 0;
+                    if (lastTransferred > 0) clearTimeout(stallTimer);
+                    if (typeof onProgress === 'function' && snapshot.totalBytes > 0) {
+                        const pct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+                        onProgress(pct);
+                    }
+                },
+                (err) => {
+                    clearTimeout(stallTimer);
+                    if (!settled) {
+                        settled = true;
+                        reject(err);
+                    }
+                },
+                async () => {
+                    clearTimeout(stallTimer);
+                    if (settled) return;
+                    settled = true;
+                    try {
+                        const url = await uploadTask.snapshot.ref.getDownloadURL();
+                        resolve(url);
+                    } catch (e) {
+                        reject(e);
+                    }
+                }
+            );
+        });
+
         return downloadUrl || '';
     } catch (err) {
         console.warn('Firebase Storage upload fallback:', err);
@@ -3674,11 +3738,11 @@ function compressImageFileToDataUrl(file, maxDim = 900, quality = 0.78) {
 function readSmallVideoToDataUrl(file) {
     return new Promise((resolve) => {
         if (!file || !file.type || !file.type.startsWith('video/')) return resolve('');
-        if (file.size <= 2300000) {
+        if (file.size <= 6500000) {
             const reader = new FileReader();
             reader.onload = (ev) => {
                 const res = ev.target && ev.target.result ? String(ev.target.result) : '';
-                if (res && res.length < 3200000) return resolve(res);
+                if (res && res.length < 9000000) return resolve(res);
                 transcodeVideoForGlobalSync(file).then(resolve);
             };
             reader.onerror = () => transcodeVideoForGlobalSync(file).then(resolve);
@@ -3703,8 +3767,14 @@ function transcodeVideoForGlobalSync(file) {
                 try { URL.revokeObjectURL(srcUrl); } catch (e) {}
             };
 
+            const loadTimeout = setTimeout(() => {
+                cleanup();
+                resolve('');
+            }, 5000);
+
             video.onloadedmetadata = () => {
-                const maxSide = 420;
+                clearTimeout(loadTimeout);
+                const maxSide = 360;
                 const vw = video.videoWidth || 360;
                 const vh = video.videoHeight || 640;
                 const scale = Math.min(1, maxSide / Math.max(vw, vh));
@@ -3721,12 +3791,12 @@ function transcodeVideoForGlobalSync(file) {
                     return resolve('');
                 }
 
-                const mimeCandidates = ['video/mp4', 'video/webm;codecs=vp8', 'video/webm'];
+                const mimeCandidates = ['video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
                 const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
-                const stream = canvas.captureStream(20);
+                const stream = canvas.captureStream(15);
                 const recorder = mimeType
-                    ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 380000 })
-                    : new MediaRecorder(stream, { videoBitsPerSecond: 380000 });
+                    ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 260000 })
+                    : new MediaRecorder(stream, { videoBitsPerSecond: 260000 });
 
                 const chunks = [];
                 recorder.ondataavailable = (ev) => {
@@ -3736,7 +3806,7 @@ function transcodeVideoForGlobalSync(file) {
                 recorder.onstop = () => {
                     cleanup();
                     const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
-                    if (blob.size > 2400000) return resolve('');
+                    if (!blob.size || blob.size > 7500000) return resolve('');
                     const fr = new FileReader();
                     fr.onload = () => resolve(fr.result ? String(fr.result) : '');
                     fr.onerror = () => resolve('');
@@ -3747,6 +3817,7 @@ function transcodeVideoForGlobalSync(file) {
                 const finishRecording = () => {
                     if (stopped) return;
                     stopped = true;
+                    try { video.pause(); } catch (e) {}
                     try {
                         if (recorder.state !== 'inactive') recorder.stop();
                     } catch (e) {
@@ -3755,8 +3826,14 @@ function transcodeVideoForGlobalSync(file) {
                     }
                 };
 
-                const maxDurationMs = Math.min(16000, Math.max(2500, ((video.duration || 8) * 1000) + 400));
-                const safetyTimer = setTimeout(finishRecording, maxDurationMs);
+                // Speed up playback (up to 4x) & cap at 12 seconds so long videos finish quickly
+                const dur = Number(video.duration) || 10;
+                if (dur > 15) {
+                    try { video.playbackRate = 4.0; } catch (e) {}
+                } else if (dur > 6) {
+                    try { video.playbackRate = 2.0; } catch (e) {}
+                }
+                const safetyTimer = setTimeout(finishRecording, 12000);
 
                 video.onended = () => {
                     clearTimeout(safetyTimer);
@@ -3780,6 +3857,7 @@ function transcodeVideoForGlobalSync(file) {
             };
 
             video.onerror = () => {
+                clearTimeout(loadTimeout);
                 cleanup();
                 resolve('');
             };
@@ -5560,10 +5638,13 @@ async function publishQuickPost() {
             await saveBlobToIDB(mediaKey, quickMedia.file);
             runtimeBlobUrls[mediaKey] = quickMedia.previewUrl;
             const folder = postType === 'photo' ? 'photos' : postType === 'reel' ? 'vibeflicks' : 'videos';
-            mediaUrl = await uploadMediaToFirebaseStorage(quickMedia.file, folder, id);
+            mediaUrl = await uploadMediaToFirebaseStorage(quickMedia.file, folder, id, '', (pct) => {
+                if (pubBtn) pubBtn.textContent = `Uploading ${pct}%...`;
+            });
             if (!mediaUrl && quickMedia.type === 'photo') {
                 mediaDataUrl = await compressImageFileToDataUrl(quickMedia.file, 850, 0.76);
             } else if (!mediaUrl && (quickMedia.type === 'video' || quickMedia.type === 'reel')) {
+                if (pubBtn) pubBtn.textContent = 'Preparing Global Video...';
                 mediaDataUrl = await readSmallVideoToDataUrl(quickMedia.file);
             }
         }
@@ -5771,12 +5852,15 @@ async function submitCreatorModal() {
             await saveBlobToIDB(mediaKey, modalMedia.file);
             runtimeBlobUrls[mediaKey] = modalMedia.previewUrl;
             const folder = createMode === 'story' ? 'stories' : createMode === 'reel' ? 'vibeflicks' : createMode === 'video' ? 'videos' : 'photos';
-            const uploadedCloudUrl = await uploadMediaToFirebaseStorage(modalMedia.file, folder, id);
+            const uploadedCloudUrl = await uploadMediaToFirebaseStorage(modalMedia.file, folder, id, '', (pct) => {
+                if (submitBtn) submitBtn.textContent = `Uploading ${pct}%...`;
+            });
             if (uploadedCloudUrl) {
                 mediaUrl = uploadedCloudUrl;
             } else if (mediaType === 'photo') {
                 mediaDataUrl = await compressImageFileToDataUrl(modalMedia.file, 850, 0.76);
             } else if (mediaType === 'video') {
+                if (submitBtn) submitBtn.textContent = 'Preparing Global Video...';
                 mediaDataUrl = await readSmallVideoToDataUrl(modalMedia.file);
             }
         } else if (extUrl && mediaType === 'video' && !durationText) {
