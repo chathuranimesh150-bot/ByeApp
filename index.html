@@ -2983,6 +2983,9 @@ function isPhoneMatch(phoneA, phoneB) {
 function findRegisteredMemberByPhone(phoneInput) {
     const digits = normalizePhoneDigits(phoneInput);
     if (!digits || digits.length < 6) return null;
+    if (membersByPhone[digits] && membersByPhone[digits].uid !== state.profile.uid) {
+        return membersByPhone[digits];
+    }
     return registeredMembers.find(m => m.uid !== state.profile.uid && isPhoneMatch(m.phone, digits)) || null;
 }
 
@@ -2990,9 +2993,10 @@ function resolveRemoteUidForContact(contactOrId) {
     if (!contactOrId) return '';
     if (typeof contactOrId === 'string') {
         if (isAiAssistantRoom(contactOrId)) return '';
-        if (membersByUid[contactOrId]) return contactOrId;
+        if (membersByUid[contactOrId] || presenceMap[contactOrId]) return contactOrId;
         const c = (state.contacts || []).find(item => item.id === contactOrId);
         if (c) {
+            if (c.uid) return c.uid;
             const m = findRegisteredMemberByPhone(c.phone);
             if (m && m.uid) return m.uid;
         }
@@ -3212,18 +3216,24 @@ function getServerTimestampSafe() {
 
 function getFallbackLastSeenTs(remoteUid, chatId = '') {
     const msgs = chatId && Array.isArray(state.messages[chatId]) ? state.messages[chatId] : [];
-    const lastMsgTs = msgs.reduce((maxTs, m) => Math.max(maxTs, Number(m && m.ts) || 0), 0);
-    if (lastMsgTs > 0) return lastMsgTs;
+    const lastIncomingMsgTs = msgs.reduce((maxTs, m) => (!m.out ? Math.max(maxTs, Number(m && m.ts) || 0) : maxTs), 0);
+    if (lastIncomingMsgTs > 0) return lastIncomingMsgTs;
+
     const member = remoteUid ? membersByUid[remoteUid] : null;
+    if (member && member.lastSeen) return Number(member.lastSeen) || 0;
     if (member && member.updatedAt) return Number(member.updatedAt) || 0;
+
+    const contact = (state.contacts || []).find(c => c.id === chatId || c.id === remoteUid || c.uid === remoteUid);
+    if (contact && contact.lastSeen) return Number(contact.lastSeen) || 0;
+
     return 0;
 }
 
 function isUserReallyOnline(uid, fallbackOnline = false) {
-    if (!uid) return Boolean(fallbackOnline);
+    if (!uid || String(uid).startsWith('contact_')) return false;
     const p = presenceMap[uid];
     if (p && typeof p.online === 'boolean') {
-        if (p.online && p.lastSeen && (Date.now() - Number(p.lastSeen) > 95000)) {
+        if (p.online && p.lastSeen && (Date.now() - Number(p.lastSeen) > 75000)) {
             return false;
         }
         return p.online;
@@ -3233,12 +3243,11 @@ function isUserReallyOnline(uid, fallbackOnline = false) {
 
 function formatWhatsAppLastSeen(lastSeenTs, countryKey = '') {
     const ts = Number(lastSeenTs) || 0;
-    if (ts <= 0) return 'offline';
-
+    if (!ts) return 'Offline';
     const ck = countryKey || getTargetCountryKey();
-    const tz = getTimeZoneForCountry(ck);
     const nowTs = Date.now();
     const timePart = formatShortClockForCountry(ts, ck);
+    const datePart = formatDateForCountry(ts, ck);
 
     const seenDay = getDayKeyInCountry(ts, ck);
     const todayDay = getDayKeyInCountry(nowTs, ck);
@@ -3250,30 +3259,20 @@ function formatWhatsAppLastSeen(lastSeenTs, countryKey = '') {
     if (seenDay === yesterdayDay) {
         return `last seen yesterday at ${timePart}`;
     }
-
-    try {
-        const weekdayName = new Intl.DateTimeFormat('en-US', {
-            timeZone: tz,
-            weekday: 'short'
-        }).format(new Date(ts));
-        return `last seen ${weekdayName}, ${formatDateForCountry(ts, ck)} at ${timePart}`;
-    } catch (e) {
-        return `last seen ${formatDateForCountry(ts, ck)} at ${timePart}`;
-    }
+    return `last seen ${datePart} at ${timePart}`;
 }
 
 function formatLastSeenLabel(uid, fallbackOnline = false, countryKey = '', chatId = '') {
-    const p = uid ? presenceMap[uid] : null;
+    if (!uid || String(uid).startsWith('contact_')) return 'Offline';
+    const p = presenceMap[uid];
     const onlineNow = isUserReallyOnline(uid, fallbackOnline);
     if (onlineNow) return 'Online';
 
     const rawLastSeen = p && p.lastSeen ? Number(p.lastSeen) : 0;
     const lastSeenTs = rawLastSeen > 0 ? rawLastSeen : getFallbackLastSeenTs(uid, chatId);
-    if (lastSeenTs > 0) {
-        const ck = countryKey || getTargetCountryKey(uid ? { uid } : undefined);
-        return formatWhatsAppLastSeen(lastSeenTs, ck);
-    }
-    return 'offline';
+    if (!lastSeenTs) return 'Offline';
+    const ck = countryKey || getTargetCountryKey({ uid });
+    return formatWhatsAppLastSeen(lastSeenTs, ck);
 }
 
 function syncActiveChatHeaderPresence() {
@@ -4697,16 +4696,31 @@ function saveNewPhoneContact(openThreadAfterSave = false) {
     state.contacts = state.contacts || [];
     const existing = state.contacts.find(c => c.id === contactId || isPhoneMatch(c.phone, digits));
     if (existing) {
+        if (matchedMember && matchedMember.uid && existing.id !== matchedMember.uid) {
+            const oldId = existing.id;
+            existing.id = matchedMember.uid;
+            existing.uid = matchedMember.uid;
+            if (state.messages[oldId] && !state.messages[matchedMember.uid]) {
+                state.messages[matchedMember.uid] = state.messages[oldId];
+                delete state.messages[oldId];
+            }
+        }
         existing.name = contactName;
         existing.phone = contactPhone;
         existing.countryKey = countryKey;
+        if (!existing.addedAt) existing.addedAt = Date.now();
+        if (matchedMember?.lastSeen) existing.lastSeen = Number(matchedMember.lastSeen);
+        if (matchedMember?.avatarDataUrl) existing.avatarDataUrl = matchedMember.avatarDataUrl;
         if (openThreadAfterSave) state.activeChatId = existing.id;
     } else {
         state.contacts.push({
             id: contactId,
+            uid: matchedMember ? matchedMember.uid : '',
             name: contactName,
             phone: contactPhone,
             countryKey,
+            addedAt: Date.now(),
+            lastSeen: matchedMember?.lastSeen ? Number(matchedMember.lastSeen) : Date.now(),
             avatarDataUrl: matchedMember?.avatarDataUrl || '',
             online: isUserReallyOnline(contactId, false)
         });
@@ -4724,14 +4738,36 @@ function saveNewPhoneContact(openThreadAfterSave = false) {
     renderContacts();
 
     if (openThreadAfterSave) {
-        renderMessages();
-        syncActiveChatHeaderPresence();
+        selectChat(state.activeChatId);
         if (document.getElementById('watch-view')?.classList.contains('active')) renderRoomsView();
-        else document.getElementById('chats-view')?.classList.add('thread-open');
     } else if (document.getElementById('watch-view')?.classList.contains('active')) {
         renderRoomsView();
     }
-    showToast(`Saved ${contactName} to chat contacts`);
+    showToast(matchedMember ? `Connected with ${contactName} on ByeApp!` : `Saved ${contactName} to chat contacts`);
+}
+
+function selectChat(contactId) {
+    const cid = isAiAssistantRoom(contactId) ? 'byeapp_ai_room' : contactId;
+    state.activeChatId = cid;
+    saveState();
+
+    const contact = (state.contacts || []).find(c => c.id === cid);
+    const remoteUid = cid === 'byeapp_ai_room' ? '' : resolveRemoteUidForContact(contact || cid);
+    const member = remoteUid ? membersByUid[remoteUid] : null;
+    const chatName = cid === 'byeapp_ai_room'
+        ? 'ByeApp AI Assistant'
+        : ((contact && contact.name) || (member && member.name) || 'ByeApp Member');
+    const chatAvatar = (member && member.avatarDataUrl) || (contact && contact.avatarDataUrl) || '';
+
+    const avEl = document.getElementById('activeChatAvatar');
+    const nameEl = document.getElementById('activeChatName');
+    if (avEl) avEl.innerHTML = cid === 'byeapp_ai_room' ? 'AI' : renderAvatarHtml(chatName, chatAvatar);
+    if (nameEl) nameEl.textContent = chatName;
+
+    renderContacts();
+    renderMessages();
+    syncActiveChatHeaderPresence();
+    document.getElementById('chats-view')?.classList.add('thread-open');
 }
 
 function renderContacts() {
@@ -4748,74 +4784,168 @@ function renderContacts() {
     });
 
     if (!contacts.length) {
-        listEl.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text-secondary);font-size:0.84rem;">No contacts saved yet. Tap <strong>+ Save</strong> to add a contact.</div>`;
+        listEl.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text-secondary);font-size:0.84rem;">No saved contacts found. Tap <strong>+ Save</strong> above to add a contact.</div>`;
         return;
     }
 
-    const activeCid = isAiAssistantRoom(state.activeChatId) ? 'byeapp_ai_room' : state.activeChatId;
+    const activeCid = isAiAssistantRoom(state.activeChatId) ? 'byeapp_ai_room' : (state.activeChatId || 'byeapp_ai_room');
 
     listEl.innerHTML = contacts.map(c => {
-        const cid = isAiAssistantRoom(c.id) ? 'byeapp_ai_room' : c.id;
-        const isAi = cid === 'byeapp_ai_room';
+        const isAi = isAiAssistantRoom(c.id) || c.isPrivateAi;
         const remoteUid = isAi ? '' : resolveRemoteUidForContact(c);
         const member = remoteUid ? membersByUid[remoteUid] : null;
+        const displayName = isAi ? 'ByeApp AI Assistant' : (c.name || (member && member.name) || c.phone || 'Contact');
+        const avatarUrl = (member && member.avatarDataUrl) || c.avatarDataUrl || '';
         const isOnline = isAi ? true : isUserReallyOnline(remoteUid, false);
-        const cKey = isAi ? getTargetCountryKey() : (member?.countryKey || c.countryKey || resolveCountryKeyFromPhone(c.phone) || getTargetCountryKey());
-        const statusText = isAi ? 'Online' : formatLastSeenLabel(remoteUid, false, cKey, cid);
-
-        const chatMsgs = state.messages[cid] || [];
-        const lastMsg = chatMsgs[chatMsgs.length - 1];
-        const lastPreview = lastMsg
-            ? (lastMsg.imgDataUrl ? '📷 Photo' : (lastMsg.text || ''))
-            : (c.phone && !isAi ? `${c.phone} • ${statusText}` : statusText);
-        const lastTime = lastMsg && lastMsg.ts ? formatShortClockForCountry(lastMsg.ts, cKey) : (lastMsg?.time || '');
-        const avatarSrc = (member && member.avatarDataUrl) || c.avatarDataUrl || '';
+        const msgs = state.messages[c.id] || [];
+        const lastMsg = msgs.length ? msgs[msgs.length - 1] : null;
+        const lastText = lastMsg
+            ? (lastMsg.text || (lastMsg.imgDataUrl ? '📷 Photo' : ''))
+            : (c.phone || 'Tap to start chatting');
+        const lastTime = lastMsg && lastMsg.ts ? formatShortClockForCountry(lastMsg.ts, getTargetCountryKey()) : (lastMsg?.time || '');
+        const isActive = activeCid === c.id;
 
         return `
-            <div class="contact-item ${activeCid === cid ? 'active' : ''}" onclick="selectChatContact('${escapeHtml(cid)}')">
+            <div class="contact-item ${isActive ? 'active' : ''}" onclick="selectChat('${escapeHtml(c.id)}')">
                 <div class="avatar-wrap">
-                    <div class="avatar-circle">${renderAvatarHtml(c.name, avatarSrc)}</div>
-                    <span class="online-badge-dot ${isOnline ? '' : 'offline'}"></span>
+                    <div class="avatar-circle">${isAi ? 'AI' : renderAvatarHtml(displayName, avatarUrl)}</div>
+                    ${isOnline ? `<span class="online-badge-dot" title="Online"></span>` : ''}
                 </div>
                 <div class="contact-info">
                     <div class="contact-top">
-                        <h4>${escapeHtml(c.name || 'Contact')}</h4>
+                        <h4>${escapeHtml(displayName)}</h4>
                         <span>${escapeHtml(lastTime)}</span>
                     </div>
-                    <div class="contact-last" style="color:${isOnline ? '#25d366' : 'var(--text-secondary)'};">
-                        ${escapeHtml(lastPreview)}
-                    </div>
+                    <div class="contact-last">${escapeHtml(lastText)}</div>
                 </div>
             </div>
         `;
     }).join('');
 }
 
-function selectChatContact(cid) {
-    const normalizedCid = isAiAssistantRoom(cid) ? 'byeapp_ai_room' : cid;
-    state.activeChatId = normalizedCid;
-    saveState();
+function toggleLiveInviteContact(contactId) {
+    if (!contactId) return;
+    const remoteUid = resolveRemoteUidForContact(contactId) || contactId;
+    if (selectedLiveInviteIds.has(remoteUid)) selectedLiveInviteIds.delete(remoteUid);
+    else selectedLiveInviteIds.add(remoteUid);
+    renderLiveContactPicker();
+}
 
-    const contact = (state.contacts || []).find(c => c.id === normalizedCid) || {
-        id: 'byeapp_ai_room',
-        name: 'ByeApp AI Assistant',
-        isPrivateAi: true
+function renderLiveContactPicker() {
+    const listEl = document.getElementById('liveContactPickerList');
+    const countEl = document.getElementById('liveSelectedContactsCount');
+    if (!listEl) return;
+
+    const contacts = getCallableContacts();
+    if (countEl) countEl.textContent = `${selectedLiveInviteIds.size} selected`;
+
+    if (!contacts.length) {
+        listEl.innerHTML = `<div style="padding:14px;text-align:center;color:var(--text-secondary);font-size:0.8rem;">No contacts saved yet. Tap <strong>+ Save Contact</strong> above.</div>`;
+        return;
+    }
+
+    listEl.innerHTML = contacts.map(c => {
+        const targetKey = c.remoteUid || c.id;
+        const isChecked = selectedLiveInviteIds.has(targetKey);
+        const isOnline = isUserReallyOnline(c.remoteUid, false);
+        const statusStr = formatLastSeenLabel(c.remoteUid, false, c.countryKey, c.id);
+        return `
+            <div class="room-contact-row ${isChecked ? 'selected' : ''}" onclick="toggleLiveInviteContact('${escapeHtml(targetKey)}')">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <div class="avatar-wrap">
+                        <div class="avatar-circle" style="width:34px;height:34px;font-size:0.8rem;">${renderAvatarHtml(c.name, c.avatarDataUrl)}</div>
+                        <span class="online-badge-dot ${isOnline ? '' : 'offline'}"></span>
+                    </div>
+                    <div style="min-width:0;">
+                        <div style="font-size:0.86rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.name)}</div>
+                        <div style="font-size:0.72rem;color:${isOnline ? '#25d366' : 'var(--text-secondary)'};">${escapeHtml(c.phone || '')}${c.phone ? ' • ' : ''}${escapeHtml(statusStr)}</div>
+                    </div>
+                </div>
+                <input type="checkbox" ${isChecked ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--danger);pointer-events:none;">
+            </div>
+        `;
+    }).join('');
+}
+async function startLiveBroadcast() {
+    if (currentLiveStreamId) {
+        showToast('You are already live!');
+        return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Live camera is not supported on this browser or requires HTTPS');
+        return;
+    }
+
+    const title = (document.getElementById('liveStreamTitleInput')?.value || '').trim() || `${state.profile.name || 'ByeApp Creator'}'s Live Room`;
+    const invitedIds = [...selectedLiveInviteIds].map(id => resolveRemoteUidForContact(id) || id).filter(Boolean);
+
+    try {
+        broadcasterStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
+    } catch (err) {
+        try {
+            broadcasterStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } catch (err2) {
+            showToast('Camera/microphone permission is blocked or unavailable');
+            return;
+        }
+    }
+
+    const vidEl = document.getElementById('liveBroadcasterVideo');
+    const placeholder = document.getElementById('liveCameraPlaceholder');
+    if (vidEl) {
+        applyNoDownloadAttributesToVideo(vidEl);
+        vidEl.srcObject = broadcasterStream;
+        vidEl.play().catch(() => {});
+    }
+    if (placeholder) placeholder.style.display = 'none';
+
+    const streamId = 'live_' + (state.profile.uid || 'user') + '_' + Date.now();
+    currentLiveStreamId = streamId;
+    liveStartedAt = Date.now();
+
+    const streamObj = {
+        id: streamId,
+        hostUid: state.profile.uid || 'local_user',
+        hostName: state.profile.name || 'ByeApp User',
+        hostAvatar: state.profile.avatarDataUrl || '',
+        countryKey: getTargetCountryKey(),
+        title,
+        invitedUids: invitedIds,
+        isLive: true,
+        viewers: 1,
+        startedAt: liveStartedAt
     };
-    const isAi = normalizedCid === 'byeapp_ai_room';
-    const remoteUid = isAi ? '' : resolveRemoteUidForContact(contact);
-    const member = remoteUid ? membersByUid[remoteUid] : null;
-    const avatarSrc = (member && member.avatarDataUrl) || contact.avatarDataUrl || '';
 
-    const nameEl = document.getElementById('activeChatName');
-    const avEl = document.getElementById('activeChatAvatar');
+    if (!liveStreamsList.some(s => s.id === streamId)) liveStreamsList.unshift(streamObj);
 
-    if (nameEl) nameEl.textContent = contact.name || 'ByeApp Chat';
-    if (avEl) avEl.innerHTML = renderAvatarHtml(contact.name, avatarSrc);
+    invitedIds.forEach(targetUid => {
+        if (!targetUid.startsWith('contact_')) {
+            sendCloudNotificationToOwner(targetUid, `🔴 ${state.profile.name || 'ByeApp Member'} went LIVE: "${title}"`, 'live');
+        }
+    });
 
-    renderContacts();
-    renderMessages();
-    syncActiveChatHeaderPresence();
-    document.getElementById('chats-view')?.classList.add('thread-open');
+    if (firebaseDb) {
+        const ref = firebaseDb.ref(`byeapp/live_streams/${streamId}`);
+        ref.set(streamObj).catch(() => {});
+        ref.onDisconnect().remove().catch(() => {});
+    }
+
+    const startBtn = document.getElementById('btnStartLiveStream');
+    const stopBtn = document.getElementById('btnStopLiveStream');
+    const viewerLbl = document.getElementById('liveViewerCountLabel');
+    if (startBtn) startBtn.style.display = 'none';
+    if (stopBtn) stopBtn.style.display = 'inline-flex';
+    if (viewerLbl) viewerLbl.textContent = '👥 1 watching (You)';
+
+    if (liveTimerInterval) clearInterval(liveTimerInterval);
+    liveTimerInterval = setInterval(() => {
+        const sec = Math.floor((Date.now() - liveStartedAt) / 1000);
+        const badge = document.getElementById('liveStreamDurationBadge');
+        if (badge) badge.textContent = formatDuration(sec);
+    }, 1000);
+
+    renderActiveLiveStreamsList();
+    showToast('🔴 You are now LIVE in ByeApp Rooms!');
 }
 
 function closeMobileChat() {
@@ -4974,10 +5104,10 @@ function getCallPeerInfo(targetId = '') {
     const contact = (state.contacts || []).find(c => c.id === rawCid);
     const remoteUid = resolveRemoteUidForContact(contact || rawCid);
     const member = remoteUid ? membersByUid[remoteUid] : null;
-    const peerUid = remoteUid || (contact && contact.id) || rawCid;
+    const peerUid = remoteUid || (contact && contact.uid) || '';
     const peerName = (contact && contact.name) || (member && member.name) || 'ByeApp Member';
     const peerAvatar = (member && member.avatarDataUrl) || (contact && contact.avatarDataUrl) || '';
-    return { peerUid, peerName, peerAvatar };
+    return { peerUid, peerName, peerAvatar, isRegisteredUser: Boolean(peerUid && !peerUid.startsWith('contact_')) };
 }
 
 function getCallPairKey(uidA, uidB) {
@@ -5044,7 +5174,7 @@ function showCallOverlayUI({ peerName, peerAvatar, callType, statusText, mode })
 
 async function acquireLocalCallMedia(callType) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('Media devices unavailable');
+        throw new Error('Media devices unavailable (HTTPS required)');
     }
     if (localMediaStream) {
         localMediaStream.getTracks().forEach(t => t.stop());
@@ -5054,7 +5184,16 @@ async function acquireLocalCallMedia(callType) {
         ? { video: { facingMode: 'user' }, audio: true }
         : { video: false, audio: true };
 
-    localMediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+    try {
+        localMediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (e) {
+        if (callType === 'video') {
+            localMediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } else {
+            throw e;
+        }
+    }
+
     if (callType === 'video') {
         const localVid = document.getElementById('localCallVideo');
         if (localVid) {
@@ -5128,6 +5267,17 @@ function startCallTimer() {
 function attachCallRoomListeners(pairKey, callType, isCaller) {
     if (!firebaseDb) return;
     const roomRef = firebaseDb.ref(`byeapp/calls/${pairKey}`);
+    const pendingCandidates = [];
+
+    const flushCandidates = async () => {
+        if (!rtcPeerConnection || !rtcPeerConnection.remoteDescription) return;
+        while (pendingCandidates.length > 0) {
+            const c = pendingCandidates.shift();
+            try {
+                await rtcPeerConnection.addIceCandidate(new RTCIceCandidate(c));
+            } catch (e) {}
+        }
+    };
 
     if (isCaller) {
         roomRef.child('answer').on('value', async (snap) => {
@@ -5136,6 +5286,7 @@ function attachCallRoomListeners(pairKey, callType, isCaller) {
             try {
                 if (!rtcPeerConnection.currentRemoteDescription) {
                     await rtcPeerConnection.setRemoteDescription(new RTCSessionDescription(ans));
+                    await flushCandidates();
                     setCallOverlayStatus('Connected');
                     startCallTimer();
                 }
@@ -5145,6 +5296,10 @@ function attachCallRoomListeners(pairKey, callType, isCaller) {
         roomRef.child('calleeCandidates').on('child_added', async (snap) => {
             const cand = snap.val();
             if (!cand || !rtcPeerConnection || !activeCallSession) return;
+            if (!rtcPeerConnection.remoteDescription) {
+                pendingCandidates.push(cand);
+                return;
+            }
             try {
                 await rtcPeerConnection.addIceCandidate(new RTCIceCandidate(cand));
             } catch (e) {}
@@ -5153,6 +5308,10 @@ function attachCallRoomListeners(pairKey, callType, isCaller) {
         roomRef.child('callerCandidates').on('child_added', async (snap) => {
             const cand = snap.val();
             if (!cand || !rtcPeerConnection || !activeCallSession) return;
+            if (!rtcPeerConnection.remoteDescription) {
+                pendingCandidates.push(cand);
+                return;
+            }
             try {
                 await rtcPeerConnection.addIceCandidate(new RTCIceCandidate(cand));
             } catch (e) {}
@@ -5184,8 +5343,12 @@ async function startByeAppCall(callType = 'audio', targetContactId = '') {
     }
 
     const peer = getCallPeerInfo(targetContactId);
-    if (!peer || !peer.peerUid) {
+    if (!peer) {
         showToast('Select a saved contact first');
+        return;
+    }
+    if (!peer.isRegisteredUser) {
+        showToast('This contact has not registered on ByeApp yet');
         return;
     }
 
@@ -5212,7 +5375,7 @@ async function startByeAppCall(callType = 'audio', targetContactId = '') {
         peerName: peer.peerName,
         peerAvatar: peer.peerAvatar,
         callType,
-        statusText: 'Calling...',
+        statusText: isUserReallyOnline(peer.peerUid, false) ? 'Ringing...' : 'Calling (Offline)...',
         mode: 'outgoing'
     });
 
@@ -5224,6 +5387,7 @@ async function startByeAppCall(callType = 'audio', targetContactId = '') {
 
         if (firebaseDb) {
             const roomRef = firebaseDb.ref(`byeapp/calls/${pairKey}`);
+            await roomRef.remove().catch(() => {});
             await roomRef.set({
                 callerUid: myUid,
                 callerName: state.profile.name || (activeSession && activeSession.name) || 'ByeApp Member',
@@ -5234,6 +5398,7 @@ async function startByeAppCall(callType = 'audio', targetContactId = '') {
                 offer: { type: offer.type, sdp: offer.sdp },
                 updatedAt: Date.now()
             });
+            roomRef.onDisconnect().update({ status: 'ended', endedAt: getServerTimestampSafe() }).catch(() => {});
             attachCallRoomListeners(pairKey, callType, true);
         }
     } catch (e) {
@@ -5807,6 +5972,7 @@ function attachFirebaseGlobalListeners() {
             country: state.profile.countryLabel || 'Sri Lanka',
             avatarDataUrl: state.profile.avatarDataUrl || '',
             privateAccount: state.settings.privateAccount !== false,
+            lastSeen: getServerTimestampSafe(),
             updatedAt: Date.now()
         }).catch(() => {});
 
@@ -5817,14 +5983,32 @@ function attachFirebaseGlobalListeners() {
                 lastSeen: getServerTimestampSafe()
             }).catch(() => {});
         };
+        const markOfflineNow = () => {
+            presRef.set({
+                online: false,
+                lastSeen: getServerTimestampSafe()
+            }).catch(() => {});
+            firebaseDb.ref(`byeapp/members/${myUid}/lastSeen`).set(getServerTimestampSafe()).catch(() => {});
+        };
+
         markOnlineNow();
         presRef.onDisconnect().set({
             online: false,
             lastSeen: getServerTimestampSafe()
         }).catch(() => {});
+        firebaseDb.ref(`byeapp/members/${myUid}/lastSeen`).onDisconnect().set(getServerTimestampSafe()).catch(() => {});
+
+        window.addEventListener('focus', markOnlineNow);
+        window.addEventListener('blur', markOfflineNow);
+        window.addEventListener('pagehide', markOfflineNow);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') markOnlineNow();
+            else markOfflineNow();
+        });
+
         setInterval(() => {
             if (document.visibilityState === 'visible') markOnlineNow();
-        }, 30000);
+        }, 20000);
     }
 
     firebaseDb.ref('byeapp/presence').on('value', (snap) => {
@@ -5858,17 +6042,27 @@ function attachFirebaseGlobalListeners() {
             registeredMembers.push(m);
             membersByUid[m.uid] = m;
             const d = normalizePhoneDigits(m.phone);
-            if (d) membersByPhone[d] = m;
+            if (d) {
+                membersByPhone[d] = m;
+                if (d.length >= 9) membersByPhone[d.slice(-9)] = m;
+            }
+            if (m.lastSeen && (!presenceMap[m.uid] || !presenceMap[m.uid].lastSeen)) {
+                presenceMap[m.uid] = {
+                    online: Boolean(presenceMap[m.uid]?.online),
+                    lastSeen: Number(m.lastSeen) || 0
+                };
+            }
         });
 
         let contactsChanged = false;
         (state.contacts || []).forEach(c => {
             if (!c || c.isPrivateAi) return;
-            const matched = membersByUid[c.id] || findRegisteredMemberByPhone(c.phone);
+            const matched = membersByUid[c.id] || (c.uid && membersByUid[c.uid]) || findRegisteredMemberByPhone(c.phone);
             if (matched && matched.uid) {
-                if (c.id.startsWith('contact_')) {
+                if (c.id !== matched.uid) {
                     const oldId = c.id;
                     c.id = matched.uid;
+                    c.uid = matched.uid;
                     if (state.messages[oldId] && !state.messages[matched.uid]) {
                         state.messages[matched.uid] = state.messages[oldId];
                         delete state.messages[oldId];
