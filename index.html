@@ -1365,7 +1365,7 @@
 
         .post-actions {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(3, 1fr);
             gap: 2px;
         }
 
@@ -2459,12 +2459,7 @@
                                     <span>Photo</span>
                                     <input type="file" accept="image/*" hidden onchange="handleQuickFile(event, 'photo')">
                                 </label>
-                                <label class="chip-btn" style="border-color:rgba(0,229,255,0.35);color:var(--accent);">
-                                    <svg class="ui-icon" viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
-                                    <span>⚡ Vibes (10s)</span>
-                                    <input type="file" accept="video/*" hidden onchange="handleQuickFile(event, 'vibe')">
-                                </label>
-                                <button type="button" class="chip-btn" onclick="openCreateModal('post')" title="Create Post, Vibe or Story via Studio">
+                                <button type="button" class="chip-btn" onclick="openCreateModal('post')" title="Create Post or Story via Studio">
                                     <span>+ Studio</span>
                                 </button>
                             </div>
@@ -2474,7 +2469,6 @@
 
                     <div class="filter-row">
                         <button type="button" class="chip-btn active" data-filter="all" onclick="setFeedFilter('all', this)">All Posts</button>
-                        <button type="button" class="chip-btn" data-filter="vibe" onclick="setFeedFilter('vibe', this)">⚡ Vibes (10s)</button>
                         <button type="button" class="chip-btn" data-filter="post" onclick="setFeedFilter('post', this)">Posts (Global)</button>
                         <button type="button" class="chip-btn" data-filter="photo" onclick="setFeedFilter('photo', this)">My Global</button>
                         <button type="button" class="chip-btn" data-filter="saved" onclick="setFeedFilter('saved', this)">Saved</button>
@@ -2984,7 +2978,6 @@
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="chip-btn active" id="modePostBtn" onclick="setCreateMode('post')">Post / Photo</button>
-            <button type="button" class="chip-btn" id="modeVibeBtn" onclick="setCreateMode('vibe')">⚡ Vibes (Max 10s)</button>
             <button type="button" class="chip-btn" id="modeStoryBtn" onclick="setCreateMode('story')">24h Story</button>
         </div>
 
@@ -3101,6 +3094,7 @@ const COUNTRY_TIMEZONES = {
 
 let idb = null;
 let firebaseDb = null;
+let firebaseFirestore = null;
 let firebaseAuth = null;
 let firebaseStorage = null;
 let isCloudConnected = false;
@@ -3484,6 +3478,7 @@ function ensureFirebaseInit() {
             }
             firebaseAuth = firebase.auth();
             firebaseDb = firebase.database();
+            firebaseFirestore = firebase.firestore();
             firebaseStorage = firebase.storage();
             firebaseDb.ref('.info/connected').on('value', (snap) => {
                 isCloudConnected = Boolean(snap.val());
@@ -4250,7 +4245,7 @@ function closeModal(id) {
 }
 
 function openCreateModal(mode = 'post') {
-    createMode = (mode === 'story' || mode === 'vibe') ? mode : 'post';
+    createMode = mode === 'story' ? 'story' : 'post';
     clearModalMedia();
     document.getElementById('modalTitleInput').value = '';
     document.getElementById('modalCaptionInput').value = '';
@@ -4260,176 +4255,17 @@ function openCreateModal(mode = 'post') {
 }
 
 function setCreateMode(mode) {
-    createMode = (mode === 'story' || mode === 'vibe') ? mode : 'post';
+    createMode = mode === 'story' ? 'story' : 'post';
     document.getElementById('modePostBtn')?.classList.toggle('active', createMode === 'post');
-    document.getElementById('modeVibeBtn')?.classList.toggle('active', createMode === 'vibe');
     document.getElementById('modeStoryBtn')?.classList.toggle('active', createMode === 'story');
     const titleInp = document.getElementById('modalTitleInput');
     if (titleInp) titleInp.style.display = 'none';
     const fileInp = document.getElementById('modalFileInput');
     const fileLbl = document.getElementById('modalFileLabel');
     const urlInp = document.getElementById('modalUrlInput');
-    if (createMode === 'vibe') {
-        if (fileInp) fileInp.setAttribute('accept', 'video/*');
-        if (fileLbl) fileLbl.textContent = '⚡ Select Video for Vibe (Auto-trimmed to 10s max)';
-        if (urlInp) urlInp.placeholder = 'Or paste public Video URL (Plays first 10s only)';
-    } else {
-        if (fileInp) fileInp.setAttribute('accept', 'image/*');
-        if (fileLbl) fileLbl.textContent = 'Select Photo File';
-        if (urlInp) urlInp.placeholder = 'Or paste public Image URL';
-    }
-}
-
-/* Enforce strict 10-second maximum playback & auto-trimming for Vibes */
-const VIBE_MAX_SECONDS = 10;
-
-function enforceTenSecondVibeVideo(videoEl, timerBadgeEl = null) {
-    if (!videoEl) return;
-    applyNoDownloadAttributesToVideo(videoEl);
-
-    const clampAndLoop = () => {
-        if (videoEl.currentTime >= VIBE_MAX_SECONDS) {
-            videoEl.currentTime = 0;
-            if (!videoEl.paused) {
-                videoEl.play().catch(() => {});
-            }
-        }
-        if (timerBadgeEl) {
-            const cur = Math.min(VIBE_MAX_SECONDS, Math.floor(videoEl.currentTime || 0));
-            const dur = Math.min(VIBE_MAX_SECONDS, Math.round(videoEl.duration || VIBE_MAX_SECONDS));
-            timerBadgeEl.textContent = `0:${String(cur).padStart(2, '0')} / 0:${String(dur || 10).padStart(2, '0')}`;
-        }
-    };
-
-    videoEl.addEventListener('timeupdate', clampAndLoop);
-    videoEl.addEventListener('seeking', () => {
-        if (videoEl.currentTime > VIBE_MAX_SECONDS) {
-            videoEl.currentTime = VIBE_MAX_SECONDS;
-        }
-    });
-    videoEl.addEventListener('loadedmetadata', () => {
-        if (timerBadgeEl) {
-            const dur = Math.min(VIBE_MAX_SECONDS, Math.round(videoEl.duration || VIBE_MAX_SECONDS));
-            timerBadgeEl.textContent = `0:00 / 0:${String(dur || 10).padStart(2, '0')}`;
-        }
-    });
-}
-
-function readVideoFileAsDataUrl(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('Video read failed'));
-        reader.onload = (e) => resolve(e.target.result || '');
-        reader.readAsDataURL(file);
-    });
-}
-
-function getVideoDurationFromUrl(srcUrl) {
-    return new Promise((resolve) => {
-        try {
-            const probe = document.createElement('video');
-            probe.preload = 'metadata';
-            probe.muted = true;
-            probe.onloadedmetadata = () => {
-                const d = Number(probe.duration) || 0;
-                resolve(d);
-            };
-            probe.onerror = () => resolve(0);
-            probe.src = srcUrl;
-        } catch (e) {
-            resolve(0);
-        }
-    });
-}
-
-function trimVideoBlobToTenSeconds(file, maxSec = VIBE_MAX_SECONDS) {
-    return new Promise(async (resolve) => {
-        const objectUrl = URL.createObjectURL(file);
-        const rawDur = await getVideoDurationFromUrl(objectUrl);
-
-        if (rawDur > 0 && rawDur <= maxSec + 0.15) {
-            resolve({
-                blob: file,
-                objectUrl,
-                originalDuration: rawDur,
-                trimmedToTen: false
-            });
-            return;
-        }
-
-        if (typeof MediaRecorder === 'undefined') {
-            resolve({
-                blob: file,
-                objectUrl,
-                originalDuration: rawDur,
-                trimmedToTen: rawDur > maxSec
-            });
-            return;
-        }
-
-        try {
-            const tempVid = document.createElement('video');
-            tempVid.src = objectUrl;
-            tempVid.muted = true;
-            tempVid.playsInline = true;
-            tempVid.crossOrigin = 'anonymous';
-
-            await new Promise((res, rej) => {
-                tempVid.onloadeddata = () => res();
-                tempVid.onerror = () => rej();
-            });
-
-            const captureStreamFn = tempVid.captureStream || tempVid.mozCaptureStream;
-            if (!captureStreamFn) {
-                resolve({ blob: file, objectUrl, originalDuration: rawDur, trimmedToTen: rawDur > maxSec });
-                return;
-            }
-
-            const stream = captureStreamFn.call(tempVid);
-            const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
-                ? 'video/webm;codecs=vp8,opus'
-                : (MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : '');
-            const recorder = mimeType ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 1400000 }) : new MediaRecorder(stream);
-            const chunks = [];
-
-            recorder.ondataavailable = (ev) => {
-                if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-            };
-
-            const finishedPromise = new Promise((res) => {
-                recorder.onstop = () => {
-                    const trimmedBlob = new Blob(chunks, { type: mimeType || 'video/webm' });
-                    const trimmedUrl = URL.createObjectURL(trimmedBlob);
-                    URL.revokeObjectURL(objectUrl);
-                    res({
-                        blob: trimmedBlob,
-                        objectUrl: trimmedUrl,
-                        originalDuration: rawDur,
-                        trimmedToTen: true
-                    });
-                };
-            });
-
-            tempVid.currentTime = 0;
-            recorder.start(250);
-            await tempVid.play();
-
-            const stopTimer = setTimeout(() => {
-                try { tempVid.pause(); } catch (e) {}
-                if (recorder.state !== 'inactive') recorder.stop();
-            }, maxSec * 1000);
-
-            tempVid.onended = () => {
-                clearTimeout(stopTimer);
-                if (recorder.state !== 'inactive') recorder.stop();
-            };
-
-            const result = await finishedPromise;
-            resolve(result);
-        } catch (err) {
-            resolve({ blob: file, objectUrl, originalDuration: rawDur, trimmedToTen: rawDur > maxSec });
-        }
-    });
+    if (fileInp) fileInp.setAttribute('accept', 'image/*');
+    if (fileLbl) fileLbl.textContent = 'Select Photo File';
+    if (urlInp) urlInp.placeholder = 'Or paste public Image URL';
 }
 
 async function handleQuickFile(event, type) {
@@ -4437,41 +4273,6 @@ async function handleQuickFile(event, type) {
     if (!file) return;
     const previewBox = document.getElementById('quickPreviewBox');
     const inner = document.getElementById('quickPreviewInner');
-
-    if (type === 'vibe' || (file.type && file.type.startsWith('video/'))) {
-        showToast('⚡ Preparing 10s Vibe clip...');
-        const trimmed = await trimVideoBlobToTenSeconds(file, VIBE_MAX_SECONDS);
-        let dataUrl = '';
-        if (trimmed.blob && trimmed.blob.size <= 3.5 * 1024 * 1024) {
-            dataUrl = await readVideoFileAsDataUrl(trimmed.blob);
-        }
-        quickMedia = {
-            type: 'vibe',
-            file: trimmed.blob,
-            dataUrl,
-            previewUrl: trimmed.objectUrl,
-            trimmedToTen: trimmed.trimmedToTen
-        };
-        if (inner) {
-            inner.innerHTML = `
-                <div style="position:relative;">
-                    <span class="vibe-badge-pill">⚡ VIBES • MAX 10s</span>
-                    <span class="vibe-timer-pill" id="quickVibeTimer">0:00 / 0:10</span>
-                    <video id="quickVibePreviewVid" src="${trimmed.objectUrl}" autoplay loop muted playsinline style="width:100%;max-height:260px;object-fit:contain;display:block;background:#000;"></video>
-                </div>
-            `;
-            enforceTenSecondVibeVideo(
-                document.getElementById('quickVibePreviewVid'),
-                document.getElementById('quickVibeTimer')
-            );
-        }
-        previewBox?.classList.add('show');
-        if (trimmed.trimmedToTen) {
-            showToast('Video trimmed to first 10 seconds for Vibes!');
-        }
-        event.target.value = '';
-        return;
-    }
 
     const quality = state.settings.dataSaver ? 0.65 : 0.85;
     const maxDim = state.settings.dataSaver ? 720 : 1080;
@@ -4495,7 +4296,7 @@ function clearQuickMedia() {
 async function publishQuickPost() {
     const text = (document.getElementById('quickPostText')?.value || '').trim();
     if (!text && !quickMedia) {
-        showToast('Write something or attach a photo / 10s Vibe first');
+        showToast('Write something or attach a photo first');
         return;
     }
 
@@ -4510,20 +4311,13 @@ async function publishQuickPost() {
         const authorPhone = state.profile.phone || '';
         const ts = Date.now();
         const postId = 'post_' + ts + '_' + Math.random().toString(36).slice(2, 6);
-        const isVibe = quickMedia && quickMedia.type === 'vibe';
 
         let mediaUrl = '';
         const mediaDataUrl = quickMedia ? (quickMedia.dataUrl || '') : '';
 
         if (quickMedia && quickMedia.file) {
-            const ext = isVibe ? 'webm' : 'jpg';
-            const folder = isVibe ? 'byeapp_vibes' : 'byeapp_photos';
-            const uploaded = await uploadBlobToFirebaseStorageWithTimeout(`${folder}/${uid}/${postId}.${ext}`, quickMedia.file, 20000);
+            const uploaded = await uploadBlobToFirebaseStorageWithTimeout(`byeapp_photos/${uid}/${postId}.jpg`, quickMedia.file, 20000);
             if (uploaded) mediaUrl = uploaded;
-        }
-
-        if (isVibe && !mediaUrl && !mediaDataUrl && quickMedia.previewUrl) {
-            mediaUrl = quickMedia.previewUrl;
         }
 
         const postObj = {
@@ -4534,8 +4328,7 @@ async function publishQuickPost() {
             countryKey,
             authorPhone,
             authorAvatar: state.profile.avatarDataUrl || '',
-            type: isVibe ? 'vibe' : (quickMedia ? 'photo' : 'post'),
-            maxDuration: isVibe ? VIBE_MAX_SECONDS : 0,
+            type: quickMedia ? 'photo' : 'post',
             text,
             mediaUrl,
             mediaDataUrl,
@@ -4550,13 +4343,17 @@ async function publishQuickPost() {
         saveState();
 
         if (firebaseDb) {
-            firebaseDb.ref(`byeapp/posts/${postId}`).set(postObj).catch(() => {});
+            const rtdbPayload = {
+                ...postObj,
+                mediaDataUrl: (postObj.mediaDataUrl && postObj.mediaDataUrl.length <= 950000) ? postObj.mediaDataUrl : ''
+            };
+            firebaseDb.ref(`byeapp/posts/${postId}`).set(rtdbPayload).catch(() => {});
         }
 
         document.getElementById('quickPostText').value = '';
         clearQuickMedia();
         renderFeed();
-        showToast(isVibe ? '⚡ 10s Vibe published to ByeApp Feed!' : 'Published globally to ByeApp Feed!');
+        showToast('Published globally to ByeApp Feed!');
     } finally {
         if (btn) { btn.disabled = false; btn.textContent = 'Publish Globally'; }
     }
@@ -4567,45 +4364,6 @@ async function handleModalFile(event) {
     if (!file) return;
     const previewBox = document.getElementById('modalPreviewBox');
     const inner = document.getElementById('modalPreviewInner');
-
-    if (createMode === 'vibe' || (file.type && file.type.startsWith('video/'))) {
-        createMode = 'vibe';
-        document.getElementById('modePostBtn')?.classList.remove('active');
-        document.getElementById('modeStoryBtn')?.classList.remove('active');
-        document.getElementById('modeVibeBtn')?.classList.add('active');
-        showToast('⚡ Trimming video to 10s Vibe...');
-        const trimmed = await trimVideoBlobToTenSeconds(file, VIBE_MAX_SECONDS);
-        let dataUrl = '';
-        if (trimmed.blob && trimmed.blob.size <= 3.5 * 1024 * 1024) {
-            dataUrl = await readVideoFileAsDataUrl(trimmed.blob);
-        }
-        modalMedia = {
-            type: 'vibe',
-            file: trimmed.blob,
-            dataUrl,
-            previewUrl: trimmed.objectUrl,
-            trimmedToTen: trimmed.trimmedToTen
-        };
-        if (inner) {
-            inner.innerHTML = `
-                <div style="position:relative;">
-                    <span class="vibe-badge-pill">⚡ VIBES • MAX 10s</span>
-                    <span class="vibe-timer-pill" id="modalVibeTimer">0:00 / 0:10</span>
-                    <video id="modalVibePreviewVid" src="${trimmed.objectUrl}" autoplay loop muted playsinline style="width:100%;max-height:260px;object-fit:contain;display:block;background:#000;"></video>
-                </div>
-            `;
-            enforceTenSecondVibeVideo(
-                document.getElementById('modalVibePreviewVid'),
-                document.getElementById('modalVibeTimer')
-            );
-        }
-        previewBox?.classList.add('show');
-        if (trimmed.trimmedToTen) {
-            showToast('Video trimmed to first 10 seconds for Vibes!');
-        }
-        event.target.value = '';
-        return;
-    }
 
     const dataUrl = await compressImageFile(file, 1080, 0.85);
     modalMedia = { type: 'photo', file, dataUrl, previewUrl: dataUrl };
@@ -4622,25 +4380,8 @@ function handleModalUrlPreview() {
         if (!modalMedia || !modalMedia.file) previewBox?.classList.remove('show');
         return;
     }
-    if (createMode === 'vibe') {
-        modalMedia = { type: 'vibe', externalUrl: url, previewUrl: url };
-        if (inner) {
-            inner.innerHTML = `
-                <div style="position:relative;">
-                    <span class="vibe-badge-pill">⚡ VIBES • MAX 10s</span>
-                    <span class="vibe-timer-pill" id="modalVibeTimer">0:00 / 0:10</span>
-                    <video id="modalVibePreviewVid" src="${escapeHtml(url)}" autoplay loop muted playsinline style="width:100%;max-height:260px;object-fit:contain;display:block;background:#000;"></video>
-                </div>
-            `;
-            enforceTenSecondVibeVideo(
-                document.getElementById('modalVibePreviewVid'),
-                document.getElementById('modalVibeTimer')
-            );
-        }
-    } else {
-        modalMedia = { type: 'photo', externalUrl: url, previewUrl: url };
-        if (inner) inner.innerHTML = `<img src="${escapeHtml(url)}" alt="Preview">`;
-    }
+    modalMedia = { type: 'photo', externalUrl: url, previewUrl: url };
+    if (inner) inner.innerHTML = `<img src="${escapeHtml(url)}" alt="Preview">`;
     previewBox?.classList.add('show');
 }
 
@@ -4659,7 +4400,7 @@ async function submitCreatorModal() {
     const urlInput = (document.getElementById('modalUrlInput')?.value || '').trim();
 
     if (!caption && !modalMedia && !urlInput) {
-        showToast('Please add text, a photo, or a 10s Vibe video');
+        showToast('Please add text or a photo');
         return;
     }
 
@@ -4696,19 +4437,12 @@ async function submitCreatorModal() {
             return;
         }
 
-        const isVibe = createMode === 'vibe' || (modalMedia && modalMedia.type === 'vibe');
         const postId = 'post_' + ts + '_' + Math.random().toString(36).slice(2, 6);
         let mediaUrl = urlInput || (modalMedia && modalMedia.externalUrl) || '';
         const mediaDataUrl = (modalMedia && modalMedia.dataUrl) ? modalMedia.dataUrl : '';
 
         if (!mediaUrl && modalMedia && modalMedia.file) {
-            const ext = isVibe ? 'webm' : 'jpg';
-            const folder = isVibe ? 'byeapp_vibes' : 'byeapp_photos';
-            mediaUrl = await uploadBlobToFirebaseStorageWithTimeout(`${folder}/${uid}/${postId}.${ext}`, modalMedia.file, 20000);
-        }
-
-        if (isVibe && !mediaUrl && !mediaDataUrl && modalMedia && modalMedia.previewUrl) {
-            mediaUrl = modalMedia.previewUrl;
+            mediaUrl = await uploadBlobToFirebaseStorageWithTimeout(`byeapp_photos/${uid}/${postId}.jpg`, modalMedia.file, 20000);
         }
 
         const postObj = {
@@ -4719,8 +4453,7 @@ async function submitCreatorModal() {
             countryKey,
             authorPhone,
             authorAvatar: state.profile.avatarDataUrl || '',
-            type: isVibe ? 'vibe' : ((mediaUrl || mediaDataUrl) ? 'photo' : 'post'),
-            maxDuration: isVibe ? VIBE_MAX_SECONDS : 0,
+            type: (mediaUrl || mediaDataUrl) ? 'photo' : 'post',
             text: caption,
             mediaUrl,
             mediaDataUrl,
@@ -4733,11 +4466,18 @@ async function submitCreatorModal() {
 
         state.posts.unshift(postObj);
         saveState();
-        if (firebaseDb) firebaseDb.ref(`byeapp/posts/${postId}`).set(postObj).catch(() => {});
+
+        if (firebaseDb) {
+            const rtdbPayload = {
+                ...postObj,
+                mediaDataUrl: (postObj.mediaDataUrl && postObj.mediaDataUrl.length <= 950000) ? postObj.mediaDataUrl : ''
+            };
+            firebaseDb.ref(`byeapp/posts/${postId}`).set(rtdbPayload).catch(() => {});
+        }
 
         closeModal('createModal');
         renderFeed();
-        showToast(isVibe ? '⚡ 10s Vibe published globally!' : 'Published globally to ByeApp Feed!');
+        showToast('Published globally to ByeApp Feed!');
     } finally {
         if (btn) { btn.disabled = false; btn.textContent = 'Publish Globally to ByeApp'; }
     }
@@ -4797,11 +4537,9 @@ function renderFeed() {
     if (!stream) return;
 
     const myUid = state.profile.uid || '';
-    let items = (state.posts || []).filter(p => !deletedItemIds.has(p.id) && p.type !== 'video' && p.type !== 'reel');
+    let items = (state.posts || []).filter(p => !deletedItemIds.has(p.id) && p.type !== 'video' && p.type !== 'reel' && p.type !== 'vibe');
 
-    if (activeFeedFilter === 'vibe') {
-        items = items.filter(p => p.type === 'vibe');
-    } else if (activeFeedFilter === 'photo') {
+    if (activeFeedFilter === 'photo') {
         items = items.filter(p => p.uid === myUid);
     } else if (activeFeedFilter === 'saved') {
         items = items.filter(p => (state.savedIds || []).includes(p.id));
@@ -4810,11 +4548,9 @@ function renderFeed() {
     items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
 
     if (!items.length) {
-        const emptyMsg = activeFeedFilter === 'vibe'
-            ? 'No 10s Vibes yet. Tap ⚡ Vibes (10s) above to share a short video!'
-            : (activeFeedFilter === 'photo'
-                ? 'You have not published any global posts yet. Share your first post, photo, or 10s Vibe above!'
-                : 'No posts yet on ByeApp Feed. Share something globally!');
+        const emptyMsg = activeFeedFilter === 'photo'
+            ? 'You have not published any global posts yet. Share your first post or photo above!'
+            : 'No posts yet on ByeApp Feed. Share something globally!';
         stream.innerHTML = `<div class="card" style="text-align:center;color:var(--text-secondary);padding:26px;">${emptyMsg}</div>`;
         return;
     }
@@ -4822,8 +4558,8 @@ function renderFeed() {
     stream.innerHTML = items.map(post => {
         const isLiked = Boolean(post.likedBy && myUid && post.likedBy[myUid]);
         const isSaved = (state.savedIds || []).includes(post.id);
-        const mediaSrc = post.mediaDataUrl || post.mediaUrl || '';
-        const isVibe = post.type === 'vibe';
+        const rawMediaSrc = post.mediaDataUrl || post.mediaUrl || '';
+        const mediaSrc = rawMediaSrc.startsWith('blob:') ? '' : rawMediaSrc;
         const isFollowing = (state.profile.echoMates || []).includes(post.uid);
         const isOwn = post.uid === myUid;
         const isOnline = isUserReallyOnline(post.uid, false);
@@ -4839,7 +4575,6 @@ function renderFeed() {
                         <div class="post-meta">
                             <h4>
                                 <span>${escapeHtml(post.author || 'ByeApp Member')}</span>
-                                ${isVibe ? `<span class="presence-tag" style="background:rgba(0,229,255,0.14);color:var(--accent);">⚡ Vibe • 10s</span>` : ''}
                                 ${!isOwn && post.uid ? `<button type="button" class="echomate-btn ${isFollowing ? 'following' : ''}" onclick="toggleEchoMate('${escapeHtml(post.uid)}', '${escapeHtml(post.author)}')">${isFollowing ? '✓ EchoMate' : '+ EchoMate'}</button>` : ''}
                             </h4>
                             <span class="sub-meta">${escapeHtml(post.handle || '@member.byeapp')} • ${formatUploadTimestamp(post.ts, post)}</span>
@@ -4850,17 +4585,11 @@ function renderFeed() {
 
                 ${post.text ? `<div class="post-body">${escapeHtml(post.text)}</div>` : ''}
 
-                ${mediaSrc && isVibe ? `
-                    <div class="post-media">
-                        <span class="vibe-badge-pill">⚡ VIBES • 10s</span>
-                        <span class="vibe-timer-pill" id="vtimer_${escapeHtml(post.id)}">0:00 / 0:10</span>
-                        <video class="vibe-video-player" id="vvid_${escapeHtml(post.id)}" src="${escapeHtml(mediaSrc)}" playsinline loop controls controlsList="nodownload noplaybackrate" disablePictureInPicture oncontextmenu="return false;"></video>
-                    </div>
-                ` : (mediaSrc ? `
+                ${mediaSrc ? `
                     <div class="post-media">
                         <img src="${escapeHtml(mediaSrc)}" alt="ByeApp Post" loading="lazy" onerror="this.parentElement.style.display='none'">
                     </div>
-                ` : '')}
+                ` : ''}
 
                 <div class="post-stats">
                     <span>❤️ ${Number(post.likes || 0)} Likes</span>
@@ -4874,9 +4603,6 @@ function renderFeed() {
                     </button>
                     <button type="button" class="action-btn" onclick="toggleCommentsArea('${escapeHtml(post.id)}')">
                         <span>💬 Comment</span>
-                    </button>
-                    <button type="button" class="action-btn" onclick="shareByeAppItem('${escapeHtml(post.author)}', '${escapeHtml(post.text || '')}')">
-                        <span>↗️ Share</span>
                     </button>
                     <button type="button" class="action-btn ${isSaved ? 'saved' : ''}" onclick="toggleSaveItem('${escapeHtml(post.id)}')">
                         <span>${isSaved ? '🔖 Saved' : '📑 Save'}</span>
@@ -4895,12 +4621,6 @@ function renderFeed() {
             </article>
         `;
     }).join('');
-
-    items.filter(p => p.type === 'vibe').forEach(vibePost => {
-        const vidEl = document.getElementById(`vvid_${vibePost.id}`);
-        const timerEl = document.getElementById(`vtimer_${vibePost.id}`);
-        enforceTenSecondVibeVideo(vidEl, timerEl);
-    });
 
     setupFeedPostViewObserver();
 }
@@ -6693,9 +6413,22 @@ function renderNotificationsList() {
 }
 
 function markAllNotificationsRead() {
-    (state.notifications || []).forEach(n => { n.unread = false; });
+    const myUid = state.profile.uid || '';
+    (state.notifications || []).forEach(n => {
+        if (!n) return;
+        n.unread = false;
+        if (n.id) {
+            dismissedNotifIds.add(String(n.id));
+            if (firebaseDb && myUid) {
+                firebaseDb.ref(`byeapp/notifications/${myUid}/${n.id}`).remove().catch(() => {});
+            }
+        }
+    });
+    state.notifications = [];
+    saveDismissedNotifIds();
     saveState();
     renderNotificationsList();
+    showToast('All notifications cleared');
 }
 
 function exportBackup() {
@@ -6794,10 +6527,16 @@ function attachFirebaseLiveListeners() {
 
     firebaseDb.ref('byeapp/posts').limitToLast(60).on('value', (snap) => {
         const val = snap.val() || {};
-        const cloudPosts = Object.values(val).filter(p => p && !deletedItemIds.has(p.id) && p.type !== 'video' && p.type !== 'reel');
+        const cloudPosts = Object.values(val).filter(p => p && !deletedItemIds.has(p.id) && p.type !== 'video' && p.type !== 'reel' && p.type !== 'vibe');
         const map = new Map();
-        (state.posts || []).forEach(p => { if (p && p.id && p.type !== 'video' && p.type !== 'reel') map.set(p.id, p); });
-        cloudPosts.forEach(p => map.set(p.id, p));
+        (state.posts || []).forEach(p => { if (p && p.id && p.type !== 'video' && p.type !== 'reel' && p.type !== 'vibe') map.set(p.id, p); });
+        cloudPosts.forEach(p => {
+            const existing = map.get(p.id);
+            if (existing && existing.mediaDataUrl && !p.mediaDataUrl) {
+                p.mediaDataUrl = existing.mediaDataUrl;
+            }
+            map.set(p.id, p);
+        });
         state.posts = Array.from(map.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
         saveState();
         if (document.getElementById('feed-view')?.classList.contains('active')) renderFeed();
