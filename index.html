@@ -1671,18 +1671,20 @@
         .msg-tick {
             font-weight: 900;
             letter-spacing: -1.5px;
-            font-size: 0.78rem;
-            color: rgba(255, 255, 255, 0.55);
+            font-size: 0.8rem;
+            color: #facc15 !important;
+            text-shadow: 0 0 6px rgba(250, 204, 21, 0.45);
             transition: color 0.2s ease;
         }
 
         [data-mode="light"] .msg-tick {
-            color: rgba(15, 23, 42, 0.45);
+            color: #ca8a04 !important;
+            text-shadow: none;
         }
 
         .msg-tick.seen-yellow {
             color: #facc15 !important;
-            text-shadow: 0 0 6px rgba(250, 204, 21, 0.45);
+            text-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
         }
 
         .chat-bar {
@@ -2481,8 +2483,8 @@
             <section class="view-pane" id="chats-view">
                 <div class="chat-sidebar">
                     <div class="chat-search-wrap" style="display:flex;gap:8px;">
-                        <input type="text" class="input-field" id="chatSearchInput" placeholder="Search saved contacts..." oninput="renderContacts()">
-                        <button type="button" class="primary-btn" onclick="openAddContactModal()" title="Save Contact for Chat">+ Save</button>
+                        <input type="text" class="input-field" id="chatSearchInput" placeholder="Search contacts or members..." oninput="renderContacts()">
+                        <button type="button" class="primary-btn" onclick="openAddContactModal()" title="Save Contact by Phone Number">+ Save</button>
                     </div>
                     <div class="contact-list" id="contactList"></div>
                 </div>
@@ -2499,16 +2501,6 @@
                         <div style="flex:1;min-width:0;">
                             <h4 id="activeChatName" style="font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">ByeApp AI Assistant</h4>
                             <span id="activeChatSub" style="font-size:0.75rem;color:#25d366;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">online</span>
-                        </div>
-
-                        <!-- WhatsApp-style Voice & Video Call Quick Buttons inside Active Chat -->
-                        <div class="thread-call-actions" id="threadCallActions" style="display:none;">
-                            <button type="button" class="thread-call-btn video" onclick="startByeAppCall('video', state.activeChatId)" title="Video Call">
-                                <svg class="ui-icon" viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
-                            </button>
-                            <button type="button" class="thread-call-btn" onclick="startByeAppCall('audio', state.activeChatId)" title="Voice Call">
-                                <svg class="ui-icon" viewBox="0 0 24 24"><path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
-                            </button>
                         </div>
                     </div>
 
@@ -3738,18 +3730,14 @@ function syncActiveChatHeaderPresence() {
     const cid = isAiAssistantRoom(rawCid) ? 'byeapp_ai_room' : rawCid;
     const subEl = document.getElementById('activeChatSub');
     const dotEl = document.getElementById('activeChatOnlineDot');
-    const callActionsEl = document.getElementById('threadCallActions');
     if (!subEl) return;
 
     if (cid === 'byeapp_ai_room') {
         subEl.textContent = 'online';
         subEl.style.color = '#25d366';
         if (dotEl) dotEl.classList.remove('offline');
-        if (callActionsEl) callActionsEl.style.display = 'none';
         return;
     }
-
-    if (callActionsEl) callActionsEl.style.display = 'flex';
 
     const contact = (state.contacts || []).find(c => c.id === cid);
     const remoteUid = resolveRemoteUidForContact(contact || cid);
@@ -5397,8 +5385,47 @@ function renderContacts() {
     if (!listEl) return;
     const q = (document.getElementById('chatSearchInput')?.value || '').trim().toLowerCase();
     const qDigits = normalizePhoneDigits(q);
+    const myUid = state.profile.uid || '';
 
-    const contacts = (state.contacts || []).filter(c => {
+    const mergedMap = new Map();
+    (state.contacts || []).forEach(c => {
+        if (!c || !c.id) return;
+        const cid = isAiAssistantRoom(c.id) ? 'byeapp_ai_room' : c.id;
+        mergedMap.set(cid, { ...c, id: cid });
+    });
+
+    (registeredMembers || []).forEach(m => {
+        if (!m || !m.uid || m.uid === myUid) return;
+        let existingEntry = null;
+        for (const [k, val] of mergedMap.entries()) {
+            if (k === m.uid || val.uid === m.uid || (m.phone && isPhoneMatch(val.phone, m.phone))) {
+                existingEntry = { key: k, val };
+                break;
+            }
+        }
+        if (existingEntry) {
+            mergedMap.set(existingEntry.key, {
+                ...existingEntry.val,
+                uid: m.uid,
+                name: existingEntry.val.name || m.name || m.phone || 'ByeApp Member',
+                phone: m.phone || existingEntry.val.phone || '',
+                countryKey: m.countryKey || existingEntry.val.countryKey || getTargetCountryKey(),
+                avatarDataUrl: m.avatarDataUrl || existingEntry.val.avatarDataUrl || ''
+            });
+        } else {
+            mergedMap.set(m.uid, {
+                id: m.uid,
+                uid: m.uid,
+                name: m.name || m.phone || 'ByeApp Member',
+                phone: m.phone || '',
+                countryKey: m.countryKey || resolveCountryKeyFromPhone(m.phone) || getTargetCountryKey(),
+                avatarDataUrl: m.avatarDataUrl || '',
+                isDiscoveredMember: true
+            });
+        }
+    });
+
+    const contacts = Array.from(mergedMap.values()).filter(c => {
         if (!q) return true;
         const nameMatch = String(c.name || '').toLowerCase().includes(q);
         const phoneMatch = qDigits && normalizePhoneDigits(c.phone || '').includes(qDigits);
@@ -5406,7 +5433,7 @@ function renderContacts() {
     });
 
     if (!contacts.length) {
-        listEl.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text-secondary);font-size:0.84rem;">No contacts saved yet. Tap <strong>+ Save</strong> to add a contact.</div>`;
+        listEl.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text-secondary);font-size:0.84rem;">No accounts found. Tap <strong>+ Save</strong> to add a phone number.</div>`;
         updateUnreadChatsNavBadges();
         return;
     }
@@ -5425,8 +5452,9 @@ function renderContacts() {
         const chatMsgs = state.messages[cid] || [];
         const unreadCount = isAi ? 0 : chatMsgs.filter(m => m && !m.out && !m.seen).length;
         const lastMsg = chatMsgs[chatMsgs.length - 1];
+        const isDoubleTick = lastMsg && (isAi || isOnline || Boolean(lastMsg.seen) || Boolean(lastMsg.delivered));
         const lastTickPrefix = (lastMsg && lastMsg.out)
-            ? `<span class="msg-tick ${lastMsg.seen ? 'seen-yellow' : ''}" style="margin-right:3px;">✓✓</span>`
+            ? `<span class="msg-tick ${isDoubleTick ? 'seen-yellow' : ''}" style="margin-right:3px;">${isDoubleTick ? '✓✓' : '✓'}</span>`
             : '';
         const lastPreviewText = lastMsg
             ? (lastMsg.imgDataUrl ? '📷 Photo' : (lastMsg.text || ''))
@@ -5462,13 +5490,32 @@ function renderContacts() {
 function selectChatContact(cid) {
     const normalizedCid = isAiAssistantRoom(cid) ? 'byeapp_ai_room' : cid;
     state.activeChatId = normalizedCid;
+
+    let contact = (state.contacts || []).find(c => c.id === normalizedCid || c.uid === normalizedCid);
+    if (!contact && !isAiAssistantRoom(normalizedCid)) {
+        const member = membersByUid[normalizedCid] || registeredMembers.find(m => m.uid === normalizedCid);
+        if (member) {
+            contact = {
+                id: member.uid,
+                uid: member.uid,
+                name: member.name || member.phone || 'ByeApp Member',
+                phone: member.phone || '',
+                countryKey: member.countryKey || resolveCountryKeyFromPhone(member.phone) || getTargetCountryKey(),
+                avatarDataUrl: member.avatarDataUrl || '',
+                online: isUserReallyOnline(member.uid, false)
+            };
+            state.contacts.push(contact);
+        }
+    }
     saveState();
 
-    const contact = (state.contacts || []).find(c => c.id === normalizedCid) || {
-        id: 'byeapp_ai_room',
-        name: 'ByeApp AI Assistant',
-        isPrivateAi: true
-    };
+    if (!contact) {
+        contact = {
+            id: 'byeapp_ai_room',
+            name: 'ByeApp AI Assistant',
+            isPrivateAi: true
+        };
+    }
     const isAi = normalizedCid === 'byeapp_ai_room';
     const remoteUid = isAi ? '' : resolveRemoteUidForContact(contact);
     const member = remoteUid ? membersByUid[remoteUid] : null;
@@ -5537,7 +5584,10 @@ function renderMessages() {
         return;
     }
 
-    const showTicks = state.settings.readReceipts !== false;
+    const isAi = cid === 'byeapp_ai_room';
+    const contact = (state.contacts || []).find(c => c.id === cid || c.uid === cid);
+    const remoteUid = isAi ? '' : resolveRemoteUidForContact(contact || cid);
+    const recipientOnlineNow = isAi ? true : isUserReallyOnline(remoteUid, false);
     const cKey = getTargetCountryKey();
     let prevDayKey = '';
     let html = '';
@@ -5556,9 +5606,9 @@ function renderMessages() {
             return;
         }
 
-        const isSeen = Boolean(m.seen) && showTicks;
+        const isTwoTicks = Boolean(m.seen) || Boolean(m.delivered) || recipientOnlineNow;
         const tickHtml = m.out
-            ? `<span class="msg-tick ${isSeen ? 'seen-yellow' : ''}" title="${isSeen ? 'Seen' : 'Delivered'}">${showTicks ? '✓✓' : '✓'}</span>`
+            ? `<span class="msg-tick seen-yellow" title="${isTwoTicks ? 'Online / Delivered' : 'Sent (Offline)'}">${isTwoTicks ? '✓✓' : '✓'}</span>`
             : '';
 
         html += `
@@ -5628,6 +5678,8 @@ function sendChatMessage() {
     const cid = isAiAssistantRoom(rawCid) ? 'byeapp_ai_room' : rawCid;
     const now = Date.now();
     const cKey = getTargetCountryKey();
+    const remoteUid = cid === 'byeapp_ai_room' ? '' : resolveRemoteUidForContact(cid);
+    const isRecipientOnline = cid === 'byeapp_ai_room' ? true : isUserReallyOnline(remoteUid, false);
 
     const msgObj = {
         id: 'msg_' + now + '_' + Math.random().toString(36).slice(2, 6),
@@ -5636,6 +5688,7 @@ function sendChatMessage() {
         text,
         time: formatShortClockForCountry(now, cKey),
         out: true,
+        delivered: isRecipientOnline,
         seen: false,
         ts: now
     };
@@ -5666,19 +5719,22 @@ function sendChatMessage() {
         return;
     }
 
-    const remoteUid = resolveRemoteUidForContact(cid);
     if (firebaseDb && state.profile.uid && remoteUid) {
         const pairKey = [state.profile.uid, remoteUid].sort().join('__');
         firebaseDb.ref(`byeapp/dm/${pairKey}/${msgObj.id}`).set({
             id: msgObj.id,
             sender: msgObj.sender,
             senderUid: msgObj.senderUid,
+            recipientUid: remoteUid,
             text: msgObj.text,
             time: msgObj.time,
+            delivered: isRecipientOnline,
             seen: false,
             ts: msgObj.ts
         }).catch(() => {});
         sendCloudNotificationToOwner(remoteUid, `💬 ${state.profile.name || 'ByeApp Member'}: ${text.slice(0, 50)}`, 'dm');
+    } else if (!remoteUid) {
+        showToast('Saved locally. Ask this contact to register on ByeApp to sync!');
     }
 }
 
@@ -5691,6 +5747,8 @@ async function sendChatImage(event) {
     const dataUrl = await compressImageFile(file, 800, quality);
     const now = Date.now();
     const cKey = getTargetCountryKey();
+    const remoteUid = cid === 'byeapp_ai_room' ? '' : resolveRemoteUidForContact(cid);
+    const isRecipientOnline = cid === 'byeapp_ai_room' ? true : isUserReallyOnline(remoteUid, false);
 
     const msgObj = {
         id: 'img_' + now + '_' + Math.random().toString(36).slice(2, 6),
@@ -5699,20 +5757,22 @@ async function sendChatImage(event) {
         imgDataUrl: dataUrl,
         time: formatShortClockForCountry(now, cKey),
         out: true,
+        delivered: isRecipientOnline,
         seen: false,
         ts: now
     };
 
     appendMessageToThread(cid, msgObj);
-    const remoteUid = resolveRemoteUidForContact(cid);
     if (firebaseDb && state.profile.uid && remoteUid) {
         const pairKey = [state.profile.uid, remoteUid].sort().join('__');
         firebaseDb.ref(`byeapp/dm/${pairKey}/${msgObj.id}`).set({
             id: msgObj.id,
             sender: msgObj.sender,
             senderUid: msgObj.senderUid,
+            recipientUid: remoteUid,
             imgDataUrl: msgObj.imgDataUrl,
             time: msgObj.time,
+            delivered: isRecipientOnline,
             seen: false,
             ts: msgObj.ts
         }).catch(() => {});
@@ -6497,8 +6557,29 @@ function attachFirebaseLiveListeners() {
 
     firebaseDb.ref('byeapp/presence').on('value', (snap) => {
         presenceMap = snap.val() || {};
+        let deliveryUpdated = false;
+        (state.contacts || []).forEach(c => {
+            if (!c || c.isPrivateAi || isAiAssistantRoom(c.id)) return;
+            const rUid = resolveRemoteUidForContact(c);
+            if (rUid && isUserReallyOnline(rUid, false)) {
+                const pairKey = [myUid, rUid].sort().join('__');
+                (state.messages[c.id] || []).forEach(m => {
+                    if (m && m.out && !m.delivered) {
+                        m.delivered = true;
+                        deliveryUpdated = true;
+                        if (m.id) {
+                            firebaseDb.ref(`byeapp/dm/${pairKey}/${m.id}`).update({ delivered: true }).catch(() => {});
+                        }
+                    }
+                });
+            }
+        });
+        if (deliveryUpdated) saveState();
         renderContacts();
         syncActiveChatHeaderPresence();
+        if (document.getElementById('chats-view')?.classList.contains('active')) {
+            renderMessages();
+        }
         if (document.getElementById('watch-view')?.classList.contains('active')) {
             renderRoomContactPicker();
             renderLiveContactPicker();
@@ -6517,6 +6598,22 @@ function attachFirebaseLiveListeners() {
                 if (digits) membersByPhone[digits] = m;
             }
         });
+        (state.contacts || []).forEach(c => {
+            if (!c || c.isPrivateAi || isAiAssistantRoom(c.id)) return;
+            const matched = findRegisteredMemberByPhone(c.phone);
+            if (matched && matched.uid && c.id !== matched.uid) {
+                const oldId = c.id;
+                c.id = matched.uid;
+                c.uid = matched.uid;
+                if (matched.avatarDataUrl) c.avatarDataUrl = matched.avatarDataUrl;
+                if (state.messages[oldId] && !state.messages[matched.uid]) {
+                    state.messages[matched.uid] = state.messages[oldId];
+                    delete state.messages[oldId];
+                }
+                if (state.activeChatId === oldId) state.activeChatId = matched.uid;
+            }
+        });
+        saveState();
         renderContacts();
         syncActiveChatHeaderPresence();
         if (document.getElementById('watch-view')?.classList.contains('active')) {
@@ -6655,10 +6752,15 @@ function attachFirebaseLiveListeners() {
                         imgDataUrl: m.imgDataUrl || '',
                         time: m.time || formatShortClockForCountry(m.ts || Date.now(), getTargetCountryKey()),
                         out: isOut,
+                        delivered: Boolean(m.delivered) || !isOut,
                         seen: Boolean(m.seen),
                         ts: m.ts || Date.now()
                     });
                     changed = true;
+
+                    if (!isOut && !m.delivered && firebaseDb) {
+                        firebaseDb.ref(`byeapp/dm/${pairKey}/${m.id}`).update({ delivered: true }).catch(() => {});
+                    }
 
                     if (!isOut && dmInitialHydrated && !seenIncomingMsgIds.has(m.id)) {
                         seenIncomingMsgIds.add(m.id);
@@ -6672,9 +6774,15 @@ function attachFirebaseLiveListeners() {
                     } else if (!isOut) {
                         seenIncomingMsgIds.add(m.id);
                     }
-                } else if (m.seen && !state.messages[threadId][existingIdx].seen) {
-                    state.messages[threadId][existingIdx].seen = true;
-                    changed = true;
+                } else {
+                    if (m.seen && !state.messages[threadId][existingIdx].seen) {
+                        state.messages[threadId][existingIdx].seen = true;
+                        changed = true;
+                    }
+                    if (m.delivered && !state.messages[threadId][existingIdx].delivered) {
+                        state.messages[threadId][existingIdx].delivered = true;
+                        changed = true;
+                    }
                 }
             });
 
