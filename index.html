@@ -3,6 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#090e14">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ByeApp">
+    <meta name="description" content="ByeApp - Real-time Social Feed, Chats, Voice & Video Calls, Live Rooms PWA">
     <title>ByeApp</title>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -84,6 +89,38 @@
         body {
             display: flex;
             flex-direction: column;
+        }
+
+        /* Network Offline Banner */
+        #networkOfflineBanner {
+            display: none;
+            background: #b91c1c;
+            color: #fff;
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-align: center;
+            padding: 5px 12px;
+            z-index: 10500;
+            flex-shrink: 0;
+        }
+        #networkOfflineBanner.show {
+            display: block;
+        }
+
+        /* PWA Install Floating Banner */
+        .pwa-install-banner {
+            display: none;
+            background: linear-gradient(90deg, rgba(0, 229, 255, 0.16), rgba(37, 99, 235, 0.18));
+            border-bottom: 1px solid rgba(0, 229, 255, 0.35);
+            padding: 8px 14px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            z-index: 45;
+            flex-shrink: 0;
+        }
+        .pwa-install-banner.show {
+            display: flex;
         }
 
         video {
@@ -750,7 +787,6 @@
             display: inline-flex;
         }
 
-        /* Nav Unread Message Pill Badge */
         .nav-unread-badge {
             background: #25d366;
             color: #04130a;
@@ -791,7 +827,6 @@
             display: inline-flex;
         }
 
-        /* Live In-App Display Banner (Incoming Message / Live Invite Alert) */
         .live-display-banner {
             position: fixed;
             top: 12px;
@@ -1312,43 +1347,6 @@
             object-fit: contain;
             display: block;
         }
-        .post-media video.vibe-video-player {
-            width: 100%;
-            max-height: 480px;
-            object-fit: contain;
-            display: block;
-            background: #000;
-        }
-        .vibe-badge-pill {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            background: rgba(9, 14, 20, 0.82);
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(0, 229, 255, 0.45);
-            color: var(--accent);
-            font-size: 0.7rem;
-            font-weight: 800;
-            padding: 4px 10px;
-            border-radius: 999px;
-            z-index: 3;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-        }
-        .vibe-timer-pill {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            background: rgba(9, 14, 20, 0.82);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            color: #fff;
-            font-size: 0.7rem;
-            font-weight: 800;
-            padding: 4px 9px;
-            border-radius: 999px;
-            z-index: 3;
-        }
 
         .post-stats {
             display: flex;
@@ -1518,6 +1516,7 @@
             flex-direction: column;
             background: var(--bg-main);
             height: 100%;
+            position: relative;
         }
 
         .thread-header {
@@ -1532,7 +1531,7 @@
             flex-shrink: 0;
         }
 
-        /* WhatsApp-style Quick Call / Video Call Buttons inside Chat Header */
+        /* Quick Call & Video Call Buttons in Chat Header */
         .thread-call-actions {
             display: flex;
             align-items: center;
@@ -1550,22 +1549,17 @@
             align-items: center;
             justify-content: center;
             cursor: pointer;
+            font-size: 1rem;
             transition: transform 0.15s, background 0.15s;
         }
-        .thread-call-btn:hover {
-            background: rgba(0, 229, 255, 0.22);
-        }
-        .thread-call-btn:active {
-            transform: scale(0.92);
-        }
+        .thread-call-btn:hover { background: rgba(0, 229, 255, 0.22); }
+        .thread-call-btn:active { transform: scale(0.92); }
         .thread-call-btn.video {
             border-color: rgba(16, 185, 129, 0.3);
             background: rgba(16, 185, 129, 0.12);
             color: var(--accent-secondary);
         }
-        .thread-call-btn.video:hover {
-            background: rgba(16, 185, 129, 0.24);
-        }
+        .thread-call-btn.video:hover { background: rgba(16, 185, 129, 0.24); }
 
         .mobile-back {
             display: none;
@@ -1687,13 +1681,45 @@
             text-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
         }
 
+        /* Emoji Picker Tray inside Chat */
+        .emoji-tray {
+            display: none;
+            position: absolute;
+            bottom: 62px;
+            left: 10px;
+            right: 10px;
+            max-width: 360px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 10px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+            z-index: 25;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 6px;
+        }
+        .emoji-tray.open {
+            display: grid;
+        }
+        .emoji-pick-btn {
+            background: transparent;
+            border: none;
+            font-size: 1.25rem;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 8px;
+        }
+        .emoji-pick-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
         .chat-bar {
             padding: 8px 10px;
             background: var(--bg-elevated);
             border-top: 1px solid var(--border-subtle);
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
             flex-shrink: 0;
         }
 
@@ -1922,7 +1948,6 @@
             box-shadow: 0 8px 24px rgba(239, 68, 68, 0.45);
         }
 
-        /* Minimized Floating Active Call Pill (WhatsApp-style when switching to Chat during a call) */
         .active-call-floating-bar {
             position: fixed;
             top: 64px;
@@ -2233,6 +2258,9 @@
 </head>
 <body>
 
+<!-- Network Offline Status Banner -->
+<div id="networkOfflineBanner">⚠️ You are currently offline. Some live features may pause until reconnected.</div>
+
 <div id="authScreen" class="hidden">
     <header class="auth-top-bar">
         <div class="brand">
@@ -2362,7 +2390,7 @@
     <button type="button" class="chip-btn" style="padding:4px 8px;font-size:0.72rem;" onclick="event.stopPropagation();dismissLiveDisplayBanner()">✕</button>
 </div>
 
-<!-- Minimized Active Call Pill when user switches to Chat while on a Call -->
+<!-- Minimized Active Call Pill -->
 <div id="activeCallFloatingBar" class="active-call-floating-bar" onclick="maximizeCallOverlay()">
     <div style="display:flex;align-items:center;gap:8px;min-width:0;">
         <span style="width:9px;height:9px;border-radius:50%;background:#34d399;animation:liveBlink 1s infinite;"></span>
@@ -2409,6 +2437,21 @@
             </button>
         </div>
     </header>
+
+    <!-- Installable PWA Banner -->
+    <div id="pwaInstallBanner" class="pwa-install-banner">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <span style="font-size:1.1rem;">📲</span>
+            <div style="font-size:0.78rem;line-height:1.25;">
+                <strong>Install ByeApp</strong>
+                <div style="color:var(--text-secondary);font-size:0.72rem;">Add to home screen for a real app experience</div>
+            </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button type="button" class="primary-btn" style="padding:6px 12px;font-size:0.76rem;" onclick="triggerPwaInstall()">Install</button>
+            <button type="button" class="chip-btn" style="padding:5px 8px;font-size:0.72rem;" onclick="document.getElementById('pwaInstallBanner').classList.remove('show')">✕</button>
+        </div>
+    </div>
 
     <div class="app-body">
         <nav class="side-nav" aria-label="ByeApp Sidebar">
@@ -2502,16 +2545,24 @@
                             <h4 id="activeChatName" style="font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">ByeApp AI Assistant</h4>
                             <span id="activeChatSub" style="font-size:0.75rem;color:#25d366;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">online</span>
                         </div>
+                        <div class="thread-call-actions" id="threadCallActions">
+                            <button type="button" class="thread-call-btn" onclick="startByeAppCall('audio', state.activeChatId)" title="Voice Call">📞</button>
+                            <button type="button" class="thread-call-btn video" onclick="startByeAppCall('video', state.activeChatId)" title="Video Call">📹</button>
+                        </div>
                     </div>
 
                     <div class="messages-feed" id="messagesFeed"></div>
 
+                    <!-- Emoji Picker Tray -->
+                    <div class="emoji-tray" id="emojiTray"></div>
+
                     <div class="chat-bar">
+                        <button type="button" class="chip-btn" style="padding:8px 9px;font-size:1rem;" onclick="toggleEmojiTray()" title="Insert Emoji">😊</button>
                         <label class="chip-btn" style="padding:8px 10px;" title="Send Photo">
                             <svg class="ui-icon" viewBox="0 0 24 24"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 015 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 005 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg>
                             <input type="file" accept="image/*" hidden onchange="sendChatImage(event)">
                         </label>
-                        <input type="text" class="input-field" id="chatMsgInput" placeholder="Message on ByeApp..." onkeydown="handleChatKey(event)">
+                        <input type="text" class="input-field" id="chatMsgInput" placeholder="Message on ByeApp..." oninput="notifyTypingStatus()" onkeydown="handleChatKey(event)">
                         <button type="button" class="primary-btn" onclick="sendChatMessage()">Send</button>
                     </div>
                 </div>
@@ -2661,6 +2712,17 @@
             <section class="view-pane" id="settings-view">
                 <div class="content-column">
                     <h2>ByeApp Settings</h2>
+
+                    <!-- Install as Real App Card -->
+                    <div class="card" style="border-color:rgba(0,229,255,0.35);background:linear-gradient(135deg,rgba(0,229,255,0.08),rgba(37,99,235,0.08));">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                            <div>
+                                <h4>📲 Install ByeApp as Real App</h4>
+                                <p style="font-size:0.76rem;color:var(--text-secondary);">Install on your Android, iOS or Desktop home screen</p>
+                            </div>
+                            <button type="button" class="primary-btn" onclick="triggerPwaInstall()">Install App</button>
+                        </div>
+                    </div>
 
                     <div class="card" id="viewsAnalyticsDashboardCard">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
@@ -3040,398 +3102,50 @@ const BYEAPP_DISMISSED_NOTIFS_KEY = 'byeapp_dismissed_notifs_v1';
 const DB_NAME = 'ByeAppDB';
 const STORE_NAME = 'byeapp_media';
 
+const QUICK_EMOJIS = ['😀','😂','😍','🥰','😎','🤩','👍','🙏','🔥','❤️','🎉','✨','💯','😢','😮','🤔','👋','🚀','🌟','🤝','😊','🥳','💬','📞'];
+
 const COUNTRIES = [
-    { countryKey: "AF", label: "Afghanistan", callingCode: "93" },
-    { countryKey: "AL", label: "Albania", callingCode: "355" },
-    { countryKey: "DZ", label: "Algeria", callingCode: "213" },
-    { countryKey: "AD", label: "Andorra", callingCode: "376" },
-    { countryKey: "AO", label: "Angola", callingCode: "244" },
-    { countryKey: "AG", label: "Antigua and Barbuda", callingCode: "1-268" },
-    { countryKey: "AR", label: "Argentina", callingCode: "54" },
-    { countryKey: "AM", label: "Armenia", callingCode: "374" },
-    { countryKey: "AU", label: "Australia", callingCode: "61" },
-    { countryKey: "AT", label: "Austria", callingCode: "43" },
-    { countryKey: "AZ", label: "Azerbaijan", callingCode: "994" },
-    { countryKey: "BS", label: "Bahamas", callingCode: "1-242" },
-    { countryKey: "BH", label: "Bahrain", callingCode: "973" },
-    { countryKey: "BD", label: "Bangladesh", callingCode: "880" },
-    { countryKey: "BB", label: "Barbados", callingCode: "1-246" },
-    { countryKey: "BY", label: "Belarus", callingCode: "375" },
-    { countryKey: "BE", label: "Belgium", callingCode: "32" },
-    { countryKey: "BZ", label: "Belize", callingCode: "501" },
-    { countryKey: "BJ", label: "Benin", callingCode: "229" },
-    { countryKey: "BT", label: "Bhutan", callingCode: "975" },
-    { countryKey: "BO", label: "Bolivia", callingCode: "591" },
-    { countryKey: "BA", label: "Bosnia and Herzegovina", callingCode: "387" },
-    { countryKey: "BW", label: "Botswana", callingCode: "267" },
-    { countryKey: "BR", label: "Brazil", callingCode: "55" },
-    { countryKey: "BN", label: "Brunei", callingCode: "673" },
-    { countryKey: "BG", label: "Bulgaria", callingCode: "359" },
-    { countryKey: "BF", label: "Burkina Faso", callingCode: "226" },
-    { countryKey: "BI", label: "Burundi", callingCode: "257" },
-    { countryKey: "CV", label: "Cabo Verde", callingCode: "238" },
-    { countryKey: "KH", label: "Cambodia", callingCode: "855" },
-    { countryKey: "CM", label: "Cameroon", callingCode: "237" },
-    { countryKey: "CA", label: "Canada", callingCode: "1" },
-    { countryKey: "CF", label: "Central African Republic", callingCode: "236" },
-    { countryKey: "TD", label: "Chad", callingCode: "235" },
-    { countryKey: "CL", label: "Chile", callingCode: "56" },
-    { countryKey: "CN", label: "China", callingCode: "86" },
-    { countryKey: "CO", label: "Colombia", callingCode: "57" },
-    { countryKey: "KM", label: "Comoros", callingCode: "269" },
-    { countryKey: "CG", label: "Congo", callingCode: "242" },
-    { countryKey: "CR", label: "Costa Rica", callingCode: "506" },
-    { countryKey: "CI", label: "Côte d'Ivoire", callingCode: "225" },
-    { countryKey: "HR", label: "Croatia", callingCode: "385" },
-    { countryKey: "CU", label: "Cuba", callingCode: "53" },
-    { countryKey: "CY", label: "Cyprus", callingCode: "357" },
-    { countryKey: "CZ", label: "Czechia", callingCode: "420" },
-    { countryKey: "CD", label: "Democratic Republic of the Congo", callingCode: "243" },
-    { countryKey: "DK", label: "Denmark", callingCode: "45" },
-    { countryKey: "DJ", label: "Djibouti", callingCode: "253" },
-    { countryKey: "DM", label: "Dominica", callingCode: "1-767" },
-    { countryKey: "DO", label: "Dominican Republic", callingCode: "1-809" },
-    { countryKey: "EC", label: "Ecuador", callingCode: "593" },
-    { countryKey: "EG", label: "Egypt", callingCode: "20" },
-    { countryKey: "SV", label: "El Salvador", callingCode: "503" },
-    { countryKey: "GQ", label: "Equatorial Guinea", callingCode: "240" },
-    { countryKey: "ER", label: "Eritrea", callingCode: "291" },
-    { countryKey: "EE", label: "Estonia", callingCode: "372" },
-    { countryKey: "SZ", label: "Eswatini", callingCode: "268" },
-    { countryKey: "ET", label: "Ethiopia", callingCode: "251" },
-    { countryKey: "FJ", label: "Fiji", callingCode: "679" },
-    { countryKey: "FI", label: "Finland", callingCode: "358" },
-    { countryKey: "FR", label: "France", callingCode: "33" },
-    { countryKey: "GA", label: "Gabon", callingCode: "241" },
-    { countryKey: "GM", label: "Gambia", callingCode: "220" },
-    { countryKey: "GE", label: "Georgia", callingCode: "995" },
-    { countryKey: "DE", label: "Germany", callingCode: "49" },
-    { countryKey: "GH", label: "Ghana", callingCode: "233" },
-    { countryKey: "GR", label: "Greece", callingCode: "30" },
-    { countryKey: "GD", label: "Grenada", callingCode: "1-473" },
-    { countryKey: "GT", label: "Guatemala", callingCode: "502" },
-    { countryKey: "GN", label: "Guinea", callingCode: "224" },
-    { countryKey: "GW", label: "Guinea-Bissau", callingCode: "245" },
-    { countryKey: "GY", label: "Guyana", callingCode: "592" },
-    { countryKey: "HT", label: "Haiti", callingCode: "509" },
-    { countryKey: "HN", label: "Honduras", callingCode: "504" },
-    { countryKey: "HU", label: "Hungary", callingCode: "36" },
-    { countryKey: "IS", label: "Iceland", callingCode: "354" },
-    { countryKey: "IN", label: "India", callingCode: "91" },
-    { countryKey: "ID", label: "Indonesia", callingCode: "62" },
-    { countryKey: "IR", label: "Iran", callingCode: "98" },
-    { countryKey: "IQ", label: "Iraq", callingCode: "964" },
-    { countryKey: "IE", label: "Ireland", callingCode: "353" },
-    { countryKey: "IL", label: "Israel", callingCode: "972" },
-    { countryKey: "IT", label: "Italy", callingCode: "39" },
-    { countryKey: "JM", label: "Jamaica", callingCode: "1-876" },
-    { countryKey: "JP", label: "Japan", callingCode: "81" },
-    { countryKey: "JO", label: "Jordan", callingCode: "962" },
-    { countryKey: "KZ", label: "Kazakhstan", callingCode: "7" },
-    { countryKey: "KE", label: "Kenya", callingCode: "254" },
-    { countryKey: "KI", label: "Kiribati", callingCode: "686" },
-    { countryKey: "KW", label: "Kuwait", callingCode: "965" },
-    { countryKey: "KG", label: "Kyrgyzstan", callingCode: "996" },
-    { countryKey: "LA", label: "Laos", callingCode: "856" },
-    { countryKey: "LV", label: "Latvia", callingCode: "371" },
-    { countryKey: "LB", label: "Lebanon", callingCode: "961" },
-    { countryKey: "LS", label: "Lesotho", callingCode: "266" },
-    { countryKey: "LR", label: "Liberia", callingCode: "231" },
-    { countryKey: "LY", label: "Libya", callingCode: "218" },
-    { countryKey: "LI", label: "Liechtenstein", callingCode: "423" },
-    { countryKey: "LT", label: "Lithuania", callingCode: "370" },
-    { countryKey: "LU", label: "Luxembourg", callingCode: "352" },
-    { countryKey: "MG", label: "Madagascar", callingCode: "261" },
-    { countryKey: "MW", label: "Malawi", callingCode: "265" },
-    { countryKey: "MY", label: "Malaysia", callingCode: "60" },
-    { countryKey: "MV", label: "Maldives", callingCode: "960" },
-    { countryKey: "ML", label: "Mali", callingCode: "223" },
-    { countryKey: "MT", label: "Malta", callingCode: "356" },
-    { countryKey: "MH", label: "Marshall Islands", callingCode: "692" },
-    { countryKey: "MR", label: "Mauritania", callingCode: "222" },
-    { countryKey: "MU", label: "Mauritius", callingCode: "230" },
-    { countryKey: "MX", label: "Mexico", callingCode: "52" },
-    { countryKey: "FM", label: "Micronesia", callingCode: "691" },
-    { countryKey: "MD", label: "Moldova", callingCode: "373" },
-    { countryKey: "MC", label: "Monaco", callingCode: "377" },
-    { countryKey: "MN", label: "Mongolia", callingCode: "976" },
-    { countryKey: "ME", label: "Montenegro", callingCode: "382" },
-    { countryKey: "MA", label: "Morocco", callingCode: "212" },
-    { countryKey: "MZ", label: "Mozambique", callingCode: "258" },
-    { countryKey: "MM", label: "Myanmar", callingCode: "95" },
-    { countryKey: "NA", label: "Namibia", callingCode: "264" },
-    { countryKey: "NR", label: "Nauru", callingCode: "674" },
-    { countryKey: "NP", label: "Nepal", callingCode: "977" },
-    { countryKey: "NL", label: "Netherlands", callingCode: "31" },
-    { countryKey: "NZ", label: "New Zealand", callingCode: "64" },
-    { countryKey: "NI", label: "Nicaragua", callingCode: "505" },
-    { countryKey: "NE", label: "Niger", callingCode: "227" },
-    { countryKey: "NG", label: "Nigeria", callingCode: "234" },
-    { countryKey: "KP", label: "North Korea", callingCode: "850" },
-    { countryKey: "MK", label: "North Macedonia", callingCode: "389" },
-    { countryKey: "NO", label: "Norway", callingCode: "47" },
-    { countryKey: "OM", label: "Oman", callingCode: "968" },
-    { countryKey: "PK", label: "Pakistan", callingCode: "92" },
-    { countryKey: "PW", label: "Palau", callingCode: "680" },
-    { countryKey: "PA", label: "Panama", callingCode: "507" },
-    { countryKey: "PG", label: "Papua New Guinea", callingCode: "675" },
-    { countryKey: "PY", label: "Paraguay", callingCode: "595" },
-    { countryKey: "PE", label: "Peru", callingCode: "51" },
-    { countryKey: "PH", label: "Philippines", callingCode: "63" },
-    { countryKey: "PL", label: "Poland", callingCode: "48" },
-    { countryKey: "PT", label: "Portugal", callingCode: "351" },
-    { countryKey: "QA", label: "Qatar", callingCode: "974" },
-    { countryKey: "RO", label: "Romania", callingCode: "40" },
-    { countryKey: "RU", label: "Russia", callingCode: "7" },
-    { countryKey: "RW", label: "Rwanda", callingCode: "250" },
-    { countryKey: "KN", label: "Saint Kitts and Nevis", callingCode: "1-869" },
-    { countryKey: "LC", label: "Saint Lucia", callingCode: "1-758" },
-    { countryKey: "VC", label: "Saint Vincent and the Grenadines", callingCode: "1-784" },
-    { countryKey: "WS", label: "Samoa", callingCode: "685" },
-    { countryKey: "SM", label: "San Marino", callingCode: "378" },
-    { countryKey: "ST", label: "Sao Tome and Principe", callingCode: "239" },
-    { countryKey: "SA", label: "Saudi Arabia", callingCode: "966" },
-    { countryKey: "SN", label: "Senegal", callingCode: "221" },
-    { countryKey: "RS", label: "Serbia", callingCode: "381" },
-    { countryKey: "SC", label: "Seychelles", callingCode: "248" },
-    { countryKey: "SL", label: "Sierra Leone", callingCode: "232" },
-    { countryKey: "SG", label: "Singapore", callingCode: "65" },
-    { countryKey: "SK", label: "Slovakia", callingCode: "421" },
-    { countryKey: "SI", label: "Slovenia", callingCode: "386" },
-    { countryKey: "SB", label: "Solomon Islands", callingCode: "677" },
-    { countryKey: "SO", label: "Somalia", callingCode: "252" },
-    { countryKey: "ZA", label: "South Africa", callingCode: "27" },
-    { countryKey: "KR", label: "South Korea", callingCode: "82" },
-    { countryKey: "SS", label: "South Sudan", callingCode: "211" },
-    { countryKey: "ES", label: "Spain", callingCode: "34" },
     { countryKey: "LK", label: "Sri Lanka", callingCode: "94" },
-    { countryKey: "SD", label: "Sudan", callingCode: "249" },
-    { countryKey: "SR", label: "Suriname", callingCode: "597" },
-    { countryKey: "SE", label: "Sweden", callingCode: "46" },
-    { countryKey: "CH", label: "Switzerland", callingCode: "41" },
-    { countryKey: "SY", label: "Syria", callingCode: "963" },
-    { countryKey: "TJ", label: "Tajikistan", callingCode: "992" },
-    { countryKey: "TZ", label: "Tanzania", callingCode: "255" },
-    { countryKey: "TH", label: "Thailand", callingCode: "66" },
-    { countryKey: "TL", label: "Timor-Leste", callingCode: "670" },
-    { countryKey: "TG", label: "Togo", callingCode: "228" },
-    { countryKey: "TO", label: "Tonga", callingCode: "676" },
-    { countryKey: "TT", label: "Trinidad and Tobago", callingCode: "1-868" },
-    { countryKey: "TN", label: "Tunisia", callingCode: "216" },
-    { countryKey: "TR", label: "Türkiye", callingCode: "90" },
-    { countryKey: "TM", label: "Turkmenistan", callingCode: "993" },
-    { countryKey: "TV", label: "Tuvalu", callingCode: "688" },
-    { countryKey: "UG", label: "Uganda", callingCode: "256" },
-    { countryKey: "UA", label: "Ukraine", callingCode: "380" },
-    { countryKey: "AE", label: "United Arab Emirates", callingCode: "971" },
+    { countryKey: "IN", label: "India", callingCode: "91" },
     { countryKey: "GB", label: "United Kingdom", callingCode: "44" },
     { countryKey: "US", label: "United States", callingCode: "1" },
-    { countryKey: "UY", label: "Uruguay", callingCode: "598" },
-    { countryKey: "UZ", label: "Uzbekistan", callingCode: "998" },
-    { countryKey: "VU", label: "Vanuatu", callingCode: "678" },
-    { countryKey: "VA", label: "Vatican City", callingCode: "379" },
-    { countryKey: "VE", label: "Venezuela", callingCode: "58" },
-    { countryKey: "VN", label: "Vietnam", callingCode: "84" },
-    { countryKey: "YE", label: "Yemen", callingCode: "967" },
-    { countryKey: "ZM", label: "Zambia", callingCode: "260" },
-    { countryKey: "ZW", label: "Zimbabwe", callingCode: "263" }
-].map(c => ({ ...c, flag: isoToFlagEmoji(c.countryKey) }));
+    { countryKey: "CA", label: "Canada", callingCode: "1" },
+    { countryKey: "AU", label: "Australia", callingCode: "61" },
+    { countryKey: "AE", label: "United Arab Emirates", callingCode: "971" },
+    { countryKey: "SA", label: "Saudi Arabia", callingCode: "966" },
+    { countryKey: "QA", label: "Qatar", callingCode: "974" },
+    { countryKey: "KW", label: "Kuwait", callingCode: "965" },
+    { countryKey: "OM", label: "Oman", callingCode: "968" },
+    { countryKey: "SG", label: "Singapore", callingCode: "65" },
+    { countryKey: "MY", label: "Malaysia", callingCode: "60" },
+    { countryKey: "JP", label: "Japan", callingCode: "81" },
+    { countryKey: "KR", label: "South Korea", callingCode: "82" },
+    { countryKey: "DE", label: "Germany", callingCode: "49" },
+    { countryKey: "FR", label: "France", callingCode: "33" },
+    { countryKey: "IT", label: "Italy", callingCode: "39" },
+    { countryKey: "NZ", label: "New Zealand", callingCode: "64" }
+];
 
 const COUNTRY_TIMEZONES = {
-    AF: "Asia/Kabul",
-    AL: "Europe/Tirane",
-    DZ: "Africa/Algiers",
-    AD: "Europe/Andorra",
-    AO: "Africa/Luanda",
-    AG: "America/Antigua",
-    AR: "America/Argentina/Buenos_Aires",
-    AM: "Asia/Yerevan",
-    AU: "Australia/Sydney",
-    AT: "Europe/Vienna",
-    AZ: "Asia/Baku",
-    BS: "America/Nassau",
-    BH: "Asia/Bahrain",
-    BD: "Asia/Dhaka",
-    BB: "America/Barbados",
-    BY: "Europe/Minsk",
-    BE: "Europe/Brussels",
-    BZ: "America/Belize",
-    BJ: "Africa/Porto-Novo",
-    BT: "Asia/Thimphu",
-    BO: "America/La_Paz",
-    BA: "Europe/Sarajevo",
-    BW: "Africa/Gaborone",
-    BR: "America/Sao_Paulo",
-    BN: "Asia/Brunei",
-    BG: "Europe/Sofia",
-    BF: "Africa/Ouagadougou",
-    BI: "Africa/Bujumbura",
-    CV: "Atlantic/Cape_Verde",
-    KH: "Asia/Phnom_Penh",
-    CM: "Africa/Douala",
-    CA: "America/Toronto",
-    CF: "Africa/Bangui",
-    TD: "Africa/Ndjamena",
-    CL: "America/Santiago",
-    CN: "Asia/Shanghai",
-    CO: "America/Bogota",
-    KM: "Indian/Comoro",
-    CG: "Africa/Brazzaville",
-    CR: "America/Costa_Rica",
-    CI: "Africa/Abidjan",
-    HR: "Europe/Zagreb",
-    CU: "America/Havana",
-    CY: "Asia/Nicosia",
-    CZ: "Europe/Prague",
-    CD: "Africa/Kinshasa",
-    DK: "Europe/Copenhagen",
-    DJ: "Africa/Djibouti",
-    DM: "America/Dominica",
-    DO: "America/Santo_Domingo",
-    EC: "America/Guayaquil",
-    EG: "Africa/Cairo",
-    SV: "America/El_Salvador",
-    GQ: "Africa/Malabo",
-    ER: "Africa/Asmara",
-    EE: "Europe/Tallinn",
-    SZ: "Africa/Mbabane",
-    ET: "Africa/Addis_Ababa",
-    FJ: "Pacific/Fiji",
-    FI: "Europe/Helsinki",
-    FR: "Europe/Paris",
-    GA: "Africa/Libreville",
-    GM: "Africa/Banjul",
-    GE: "Asia/Tbilisi",
-    DE: "Europe/Berlin",
-    GH: "Africa/Accra",
-    GR: "Europe/Athens",
-    GD: "America/Grenada",
-    GT: "America/Guatemala",
-    GN: "Africa/Conakry",
-    GW: "Africa/Bissau",
-    GY: "America/Guyana",
-    HT: "America/Port-au-Prince",
-    HN: "America/Tegucigalpa",
-    HU: "Europe/Budapest",
-    IS: "Atlantic/Reykjavik",
-    IN: "Asia/Kolkata",
-    ID: "Asia/Jakarta",
-    IR: "Asia/Tehran",
-    IQ: "Asia/Baghdad",
-    IE: "Europe/Dublin",
-    IL: "Asia/Jerusalem",
-    IT: "Europe/Rome",
-    JM: "America/Jamaica",
-    JP: "Asia/Tokyo",
-    JO: "Asia/Amman",
-    KZ: "Asia/Almaty",
-    KE: "Africa/Nairobi",
-    KI: "Pacific/Tarawa",
-    KW: "Asia/Kuwait",
-    KG: "Asia/Bishkek",
-    LA: "Asia/Vientiane",
-    LV: "Europe/Riga",
-    LB: "Asia/Beirut",
-    LS: "Africa/Maseru",
-    LR: "Africa/Monrovia",
-    LY: "Africa/Tripoli",
-    LI: "Europe/Vaduz",
-    LT: "Europe/Vilnius",
-    LU: "Europe/Luxembourg",
-    MG: "Indian/Antananarivo",
-    MW: "Africa/Blantyre",
-    MY: "Asia/Kuala_Lumpur",
-    MV: "Indian/Maldives",
-    ML: "Africa/Bamako",
-    MT: "Europe/Malta",
-    MH: "Pacific/Majuro",
-    MR: "Africa/Nouakchott",
-    MU: "Indian/Mauritius",
-    MX: "America/Mexico_City",
-    FM: "Pacific/Pohnpei",
-    MD: "Europe/Chisinau",
-    MC: "Europe/Monaco",
-    MN: "Asia/Ulaanbaatar",
-    ME: "Europe/Podgorica",
-    MA: "Africa/Casablanca",
-    MZ: "Africa/Maputo",
-    MM: "Asia/Yangon",
-    NA: "Africa/Windhoek",
-    NR: "Pacific/Nauru",
-    NP: "Asia/Kathmandu",
-    NL: "Europe/Amsterdam",
-    NZ: "Pacific/Auckland",
-    NI: "America/Managua",
-    NE: "Africa/Niamey",
-    NG: "Africa/Lagos",
-    KP: "Asia/Pyongyang",
-    MK: "Europe/Skopje",
-    NO: "Europe/Oslo",
-    OM: "Asia/Muscat",
-    PK: "Asia/Karachi",
-    PW: "Pacific/Palau",
-    PA: "America/Panama",
-    PG: "Pacific/Port_Moresby",
-    PY: "America/Asuncion",
-    PE: "America/Lima",
-    PH: "Asia/Manila",
-    PL: "Europe/Warsaw",
-    PT: "Europe/Lisbon",
-    QA: "Asia/Qatar",
-    RO: "Europe/Bucharest",
-    RU: "Europe/Moscow",
-    RW: "Africa/Kigali",
-    KN: "America/St_Kitts",
-    LC: "America/St_Lucia",
-    VC: "America/St_Vincent",
-    WS: "Pacific/Apia",
-    SM: "Europe/San_Marino",
-    ST: "Africa/Sao_Tome",
-    SA: "Asia/Riyadh",
-    SN: "Africa/Dakar",
-    RS: "Europe/Belgrade",
-    SC: "Indian/Mahe",
-    SL: "Africa/Freetown",
-    SG: "Asia/Singapore",
-    SK: "Europe/Bratislava",
-    SI: "Europe/Ljubljana",
-    SB: "Pacific/Guadalcanal",
-    SO: "Africa/Mogadishu",
-    ZA: "Africa/Johannesburg",
-    KR: "Asia/Seoul",
-    SS: "Africa/Juba",
-    ES: "Europe/Madrid",
-    LK: "Asia/Colombo",
-    SD: "Africa/Khartoum",
-    SR: "America/Paramaribo",
-    SE: "Europe/Stockholm",
-    CH: "Europe/Zurich",
-    SY: "Asia/Damascus",
-    TJ: "Asia/Dushanbe",
-    TZ: "Africa/Dar_es_Salaam",
-    TH: "Asia/Bangkok",
-    TL: "Asia/Dili",
-    TG: "Africa/Lome",
-    TO: "Pacific/Tongatapu",
-    TT: "America/Port_of_Spain",
-    TN: "Africa/Tunis",
-    TR: "Europe/Istanbul",
-    TM: "Asia/Ashgabat",
-    TV: "Pacific/Funafuti",
-    UG: "Africa/Kampala",
-    UA: "Europe/Kyiv",
-    AE: "Asia/Dubai",
-    GB: "Europe/London",
-    US: "America/New_York",
-    UY: "America/Montevideo",
-    UZ: "Asia/Tashkent",
-    VU: "Pacific/Efate",
-    VA: "Europe/Vatican",
-    VE: "America/Caracas",
-    VN: "Asia/Ho_Chi_Minh",
-    YE: "Asia/Aden",
-    ZM: "Africa/Lusaka",
-    ZW: "Africa/Harare"
+    LK: 'Asia/Colombo',
+    IN: 'Asia/Kolkata',
+    GB: 'Europe/London',
+    US: 'America/New_York',
+    CA: 'America/Toronto',
+    AU: 'Australia/Sydney',
+    AE: 'Asia/Dubai',
+    SA: 'Asia/Riyadh',
+    QA: 'Asia/Qatar',
+    KW: 'Asia/Kuwait',
+    OM: 'Asia/Muscat',
+    SG: 'Asia/Singapore',
+    MY: 'Asia/Kuala_Lumpur',
+    JP: 'Asia/Tokyo',
+    KR: 'Asia/Seoul',
+    DE: 'Europe/Berlin',
+    FR: 'Europe/Paris',
+    IT: 'Europe/Rome',
+    NZ: 'Pacific/Auckland'
 };
 
 let idb = null;
@@ -3448,6 +3162,8 @@ let registeredMembers = [];
 let membersByUid = {};
 let membersByPhone = {};
 let presenceMap = {};
+let typingMap = {};
+let typingTimeout = null;
 let recordedSessionViews = new Set();
 let regAvatarDataUrl = '';
 let feedPostObserver = null;
@@ -3486,7 +3202,6 @@ let callStartedAt = 0;
 let isMicMuted = false;
 let isCamOff = false;
 
-/* Ringtone & Alert Audio + Live Banner State */
 let ringtoneAudioCtx = null;
 let ringtoneLoopTimer = null;
 let liveBannerTimer = null;
@@ -3494,6 +3209,101 @@ let pendingLiveBannerAction = null;
 let announcedLiveIds = new Set();
 let dmInitialHydrated = false;
 let seenIncomingMsgIds = new Set();
+
+/* PWA Install Prompt Holder */
+let deferredPwaPrompt = null;
+
+function setupPwaManifestAndSw() {
+    try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#090e14"/><rect x="16" y="16" width="160" height="160" rx="36" fill="#00e5ff"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="96" fill="#050a10">B</text></svg>`;
+        const iconDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+        const manifestObj = {
+            name: 'ByeApp',
+            short_name: 'ByeApp',
+            description: 'ByeApp - Real-time Social Feed, Chats, Voice & Video Calls, Live Rooms',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#090e14',
+            theme_color: '#090e14',
+            orientation: 'portrait',
+            icons: [
+                { src: iconDataUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+                { src: iconDataUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+            ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestUrl;
+        document.head.appendChild(link);
+    } catch (e) {}
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPwaPrompt = e;
+        const banner = document.getElementById('pwaInstallBanner');
+        if (banner) banner.classList.add('show');
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredPwaPrompt = null;
+        document.getElementById('pwaInstallBanner')?.classList.remove('show');
+        showToast('ByeApp installed successfully!');
+    });
+}
+
+async function triggerPwaInstall() {
+    if (deferredPwaPrompt) {
+        deferredPwaPrompt.prompt();
+        const choice = await deferredPwaPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+            showToast('Installing ByeApp...');
+        }
+        deferredPwaPrompt = null;
+        document.getElementById('pwaInstallBanner')?.classList.remove('show');
+    } else {
+        showToast('Tap your browser menu (⋮ / Share) and select "Add to Home screen" to install ByeApp!');
+    }
+}
+
+function updateNetworkBanner() {
+    const banner = document.getElementById('networkOfflineBanner');
+    if (!banner) return;
+    banner.classList.toggle('show', !navigator.onLine);
+}
+
+function initEmojiTray() {
+    const tray = document.getElementById('emojiTray');
+    if (!tray) return;
+    tray.innerHTML = QUICK_EMOJIS.map(em => `<button type="button" class="emoji-pick-btn" onclick="insertEmojiToChat('${em}')">${em}</button>`).join('');
+}
+
+function toggleEmojiTray() {
+    document.getElementById('emojiTray')?.classList.toggle('open');
+}
+
+function insertEmojiToChat(em) {
+    const inp = document.getElementById('chatMsgInput');
+    if (!inp) return;
+    inp.value = (inp.value || '') + em;
+    inp.focus();
+    notifyTypingStatus();
+}
+
+function notifyTypingStatus() {
+    const myUid = state.profile.uid || '';
+    const rawCid = state.activeChatId || 'byeapp_ai_room';
+    if (!firebaseDb || !myUid || isAiAssistantRoom(rawCid)) return;
+    const remoteUid = resolveRemoteUidForContact(rawCid);
+    if (!remoteUid) return;
+    const pairKey = [myUid, remoteUid].sort().join('__');
+    firebaseDb.ref(`byeapp/typing/${pairKey}/${myUid}`).set(true).catch(() => {});
+    if (typingTimeout) clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => {
+        firebaseDb.ref(`byeapp/typing/${pairKey}/${myUid}`).set(false).catch(() => {});
+    }, 2200);
+}
 
 function loadDismissedNotifIds() {
     try {
@@ -3596,7 +3406,6 @@ function saveState() {
     } catch (e) {}
 }
 
-/* Sound & Display Notification Helpers (WhatsApp-style) */
 function playRingtoneOnce() {
     try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -4045,18 +3854,11 @@ function formatWhatsAppLastSeen(lastSeenTs, countryKey = '') {
     const todayDay = getDayKeyInCountry(nowTs, ck);
     const yesterdayDay = getDayKeyInCountry(nowTs - 86400000, ck);
 
-    if (seenDay === todayDay) {
-        return `last seen today, ${datePart} at ${timePart}`;
-    }
-    if (seenDay === yesterdayDay) {
-        return `last seen yesterday, ${datePart} at ${timePart}`;
-    }
+    if (seenDay === todayDay) return `last seen today, ${datePart} at ${timePart}`;
+    if (seenDay === yesterdayDay) return `last seen yesterday, ${datePart} at ${timePart}`;
 
     try {
-        const weekdayName = new Intl.DateTimeFormat('en-US', {
-            timeZone: tz,
-            weekday: 'short'
-        }).format(new Date(ts));
+        const weekdayName = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(new Date(ts));
         return `last seen ${weekdayName}, ${datePart} at ${timePart}`;
     } catch (e) {
         return `last seen ${datePart} at ${timePart}`;
@@ -4080,17 +3882,31 @@ function syncActiveChatHeaderPresence() {
     const cid = isAiAssistantRoom(rawCid) ? 'byeapp_ai_room' : rawCid;
     const subEl = document.getElementById('activeChatSub');
     const dotEl = document.getElementById('activeChatOnlineDot');
+    const callActionsEl = document.getElementById('threadCallActions');
     if (!subEl) return;
 
     if (cid === 'byeapp_ai_room') {
         subEl.textContent = 'online';
         subEl.style.color = '#25d366';
         if (dotEl) dotEl.classList.remove('offline');
+        if (callActionsEl) callActionsEl.style.display = 'none';
         return;
     }
 
+    if (callActionsEl) callActionsEl.style.display = 'flex';
     const contact = (state.contacts || []).find(c => c.id === cid);
     const remoteUid = resolveRemoteUidForContact(contact || cid);
+    const myUid = state.profile.uid || '';
+    const pairKey = (myUid && remoteUid) ? [myUid, remoteUid].sort().join('__') : '';
+    const isTyping = Boolean(pairKey && typingMap[pairKey] && typingMap[pairKey][remoteUid]);
+
+    if (isTyping) {
+        subEl.textContent = 'typing...';
+        subEl.style.color = 'var(--accent)';
+        if (dotEl) dotEl.classList.remove('offline');
+        return;
+    }
+
     const member = remoteUid ? membersByUid[remoteUid] : null;
     const cKey = member?.countryKey || contact?.countryKey || resolveCountryKeyFromPhone(contact?.phone) || getTargetCountryKey();
 
@@ -4551,6 +4367,7 @@ function applyNoDownloadAttributesToVideo(videoEl) {
 }
 
 function switchView(viewName) {
+    document.getElementById('emojiTray')?.classList.remove('open');
     document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('.nav-btn, .bottom-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.view === viewName);
@@ -5019,14 +4836,6 @@ function toggleSaveItem(id) {
     }
     saveState();
     renderFeed();
-}
-
-function shareByeAppItem(author, text) {
-    const shareText = `${author} on ByeApp: ${text}`.trim();
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(shareText).catch(() => {});
-    }
-    showToast('Post text copied to clipboard!');
 }
 
 function deletePostItem(postId) {
@@ -5885,38 +5694,28 @@ function selectChatContact(cid) {
 }
 
 function closeMobileChat() {
+    document.getElementById('emojiTray')?.classList.remove('open');
     document.getElementById('chats-view')?.classList.remove('thread-open');
 }
 
 function markThreadMessagesSeen(cid) {
     if (!cid || isAiAssistantRoom(cid)) return;
-    const myUid = state.profile.uid || '';
-    const remoteUid = resolveRemoteUidForContact(cid);
-    if (!myUid || !remoteUid) return;
-
     const msgs = state.messages[cid] || [];
-    let updatedLocal = false;
-    const pairKey = [myUid, remoteUid].sort().join('__');
-
+    let changed = false;
     msgs.forEach(m => {
         if (m && !m.out && !m.seen) {
             m.seen = true;
-            m.seenAt = Date.now();
-            updatedLocal = true;
-            if (firebaseDb && m.id) {
-                firebaseDb.ref(`byeapp/dm/${pairKey}/${m.id}`).update({
-                    seen: true,
-                    seenAt: m.seenAt
-                }).catch(() => {});
-            }
+            changed = true;
         }
     });
-
-    if (updatedLocal) {
-        saveState();
-        renderMessages();
-        renderContacts();
+    if (changed) saveState();
+    const myUid = state.profile.uid || '';
+    const remoteUid = resolveRemoteUidForContact(cid);
+    if (firebaseDb && myUid && remoteUid) {
+        const pairKey = [myUid, remoteUid].sort().join('__');
+        firebaseDb.ref(`byeapp/dm_receipts/${pairKey}/${myUid}`).set(Date.now()).catch(() => {});
     }
+    updateUnreadChatsNavBadges();
 }
 
 function renderMessages() {
@@ -5929,44 +5728,48 @@ function renderMessages() {
     feed.className = 'messages-feed' + (wp !== 'default' ? ` wp-${wp}` : '');
 
     const msgs = state.messages[cid] || [];
-    if (!msgs.length) {
-        feed.innerHTML = `<div style="margin:auto;text-align:center;color:var(--text-secondary);font-size:0.84rem;">No messages yet. Say hello on ByeApp!</div>`;
-        return;
-    }
-
-    const isAi = cid === 'byeapp_ai_room';
-    const contact = (state.contacts || []).find(c => c.id === cid || c.uid === cid);
-    const remoteUid = isAi ? '' : resolveRemoteUidForContact(contact || cid);
-    const recipientOnlineNow = isAi ? true : isUserReallyOnline(remoteUid, false);
     const cKey = getTargetCountryKey();
-    let prevDayKey = '';
+
+    let lastDateLabel = '';
     let html = '';
 
     msgs.forEach(m => {
         const msgTs = Number(m.ts) || Date.now();
-        const dayKey = getDayKeyInCountry(msgTs, cKey);
-        if (dayKey !== prevDayKey) {
-            prevDayKey = dayKey;
-            html += `<div class="chat-date-divider">${escapeHtml(formatChatDateDividerLabel(msgTs, cKey))}</div>`;
+        const dayLabel = formatChatDateDividerLabel(msgTs, cKey);
+        if (dayLabel !== lastDateLabel) {
+            lastDateLabel = dayLabel;
+            html += `<div class="chat-date-divider">${escapeHtml(dayLabel)}</div>`;
         }
-        const timeStr = m.ts ? formatShortClockForCountry(msgTs, cKey) : (m.time || '');
 
-        if (m.isCallLog) {
-            html += `<div class="msg-bubble call-event">${escapeHtml(m.text || '')} • ${escapeHtml(timeStr)}</div>`;
+        const displayTime = m.ts ? formatShortClockForCountry(msgTs, cKey) : (m.time || 'Now');
+        const isOut = Boolean(m.out);
+
+        if (m.type === 'call_event') {
+            html += `
+                <div class="msg-bubble call-event">
+                    <span>${escapeHtml(m.text || 'ByeApp Call')}</span>
+                    <span style="opacity:0.65;font-size:0.7rem;margin-left:6px;">${escapeHtml(displayTime)}</span>
+                </div>
+            `;
             return;
         }
 
-        const isTwoTicks = Boolean(m.seen) || Boolean(m.delivered) || recipientOnlineNow;
-        const tickHtml = m.out
-            ? `<span class="msg-tick seen-yellow" title="${isTwoTicks ? 'Online / Delivered' : 'Sent (Offline)'}">${isTwoTicks ? '✓✓' : '✓'}</span>`
-            : '';
+        const isAiRoom = isAiAssistantRoom(cid);
+        const remoteUidForTick = isAiRoom ? '' : resolveRemoteUidForContact(cid);
+        const isRecipientOnline = isAiRoom ? true : isUserReallyOnline(remoteUidForTick, false);
+        const isDoubleTick = isAiRoom || isRecipientOnline || Boolean(m.seen) || Boolean(m.delivered);
+        const tickSymbol = isDoubleTick ? '✓✓' : '✓';
+        const tickClass = isDoubleTick ? 'msg-tick seen-yellow' : 'msg-tick';
 
         html += `
-            <div class="msg-bubble ${m.out ? 'out' : 'in'}">
-                ${!m.out && m.sender ? `<div class="msg-sender">${escapeHtml(m.sender)}</div>` : ''}
-                ${m.imgDataUrl ? `<img src="${escapeHtml(m.imgDataUrl)}" style="max-width:100%;max-height:240px;border-radius:10px;display:block;margin-bottom:${m.text ? '6px' : '0'};" alt="Attachment">` : ''}
-                ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
-                <div class="msg-meta"><span>${escapeHtml(timeStr)}</span>${tickHtml}</div>
+            <div class="msg-bubble ${isOut ? 'out' : 'in'}">
+                ${!isOut ? `<div class="msg-sender">${escapeHtml(m.sender || 'Member')}</div>` : ''}
+                ${m.imgDataUrl ? `<img src="${escapeHtml(m.imgDataUrl)}" style="max-width:220px;border-radius:10px;display:block;margin-bottom:4px;" alt="Photo">` : ''}
+                <div>${escapeHtml(m.text || '')}</div>
+                <div class="msg-meta">
+                    <span>${escapeHtml(displayTime)}</span>
+                    ${isOut ? `<span class="${tickClass}" title="${m.seen ? 'Seen' : (isDoubleTick ? 'Delivered' : 'Sent')}">${tickSymbol}</span>` : ''}
+                </div>
             </div>
         `;
     });
@@ -5975,116 +5778,96 @@ function renderMessages() {
     feed.scrollTop = feed.scrollHeight;
 }
 
-function generateAiAssistantReply(promptText) {
-    const q = String(promptText || '').trim().toLowerCase();
-    if (!q) return 'How can I assist you on ByeApp today?';
-    if (q.includes('ayubowan') || q.includes('kohomada') || q.includes('hello') || q.includes('hi')) {
-        return 'Ayubowan! Everything is running smoothly on ByeApp. How can I help you today?';
-    }
-    return `You asked: "${promptText}". I'm here on ByeApp to help brainstorm ideas, draft messages, or answer questions anytime!`;
-}
-
-function appendMessageToThread(cid, msgObj) {
-    const normalizedCid = isAiAssistantRoom(cid) ? 'byeapp_ai_room' : cid;
-    state.messages[normalizedCid] = state.messages[normalizedCid] || [];
-    const existingIdx = msgObj.id ? state.messages[normalizedCid].findIndex(m => m.id === msgObj.id) : -1;
-
-    if (existingIdx >= 0) {
-        state.messages[normalizedCid][existingIdx] = {
-            ...state.messages[normalizedCid][existingIdx],
-            ...msgObj
-        };
-    } else {
-        state.messages[normalizedCid].push(msgObj);
-    }
-
-    saveState();
-    const isChatsPaneVisible = document.getElementById('chats-view')?.classList.contains('active');
-    const isThreadOpenOnScreen = isChatsPaneVisible && (window.innerWidth > 820 || document.getElementById('chats-view')?.classList.contains('thread-open'));
-    const isCurrentChatActive = (isAiAssistantRoom(state.activeChatId) ? normalizedCid === 'byeapp_ai_room' : state.activeChatId === normalizedCid);
-
-    if (isCurrentChatActive && isChatsPaneVisible) {
-        renderMessages();
-        if (!msgObj.out && isThreadOpenOnScreen) {
-            markThreadMessagesSeen(normalizedCid);
-        }
-    }
-    renderContacts();
-}
-
 function handleChatKey(e) {
-    if (e.key === 'Enter' && !e.shiftKey && state.settings.enterSend !== false) {
+    if (state.settings.enterSend !== false && e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         sendChatMessage();
     }
 }
 
+function appendCallEventToChat(contactId, text) {
+    if (!contactId || isAiAssistantRoom(contactId)) return;
+    const nowTs = Date.now();
+    state.messages[contactId] = state.messages[contactId] || [];
+    state.messages[contactId].push({
+        id: 'callev_' + nowTs,
+        type: 'call_event',
+        sender: 'ByeApp',
+        text,
+        time: formatShortClockForCountry(nowTs, getTargetCountryKey()),
+        out: false,
+        seen: true,
+        ts: nowTs
+    });
+    saveState();
+    if (state.activeChatId === contactId) renderMessages();
+    renderContacts();
+}
+
 function sendChatMessage() {
+    document.getElementById('emojiTray')?.classList.remove('open');
     const inp = document.getElementById('chatMsgInput');
     const text = (inp?.value || '').trim();
     if (!text) return;
-
     const rawCid = state.activeChatId || 'byeapp_ai_room';
     const cid = isAiAssistantRoom(rawCid) ? 'byeapp_ai_room' : rawCid;
-    const now = Date.now();
-    const cKey = getTargetCountryKey();
+    const nowTs = Date.now();
+    const myUid = state.profile.uid || 'local_user';
+    const myName = state.profile.name || 'ByeApp User';
     const remoteUid = cid === 'byeapp_ai_room' ? '' : resolveRemoteUidForContact(cid);
-    const isRecipientOnline = cid === 'byeapp_ai_room' ? true : isUserReallyOnline(remoteUid, false);
+    const isRemoteOnlineNow = remoteUid ? isUserReallyOnline(remoteUid, false) : true;
 
     const msgObj = {
-        id: 'msg_' + now + '_' + Math.random().toString(36).slice(2, 6),
-        sender: state.profile.name || 'You',
-        senderUid: state.profile.uid || '',
+        id: 'msg_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
+        senderUid: myUid,
+        sender: myName,
         text,
-        time: formatShortClockForCountry(now, cKey),
+        time: formatShortClockForCountry(nowTs, getTargetCountryKey()),
         out: true,
-        delivered: isRecipientOnline,
-        seen: false,
-        ts: now
+        delivered: isRemoteOnlineNow,
+        seen: cid === 'byeapp_ai_room',
+        ts: nowTs
     };
 
-    appendMessageToThread(cid, msgObj);
-    if (inp) inp.value = '';
+    state.messages[cid] = state.messages[cid] || [];
+    state.messages[cid].push(msgObj);
+    inp.value = '';
+    saveState();
+    renderMessages();
+    renderContacts();
 
     if (cid === 'byeapp_ai_room') {
         setTimeout(() => {
-            const existingAiMsg = (state.messages['byeapp_ai_room'] || []).find(m => m.id === msgObj.id);
-            if (existingAiMsg) {
-                existingAiMsg.seen = true;
-                saveState();
-                renderMessages();
-                renderContacts();
-            }
             const replyTs = Date.now();
-            appendMessageToThread('byeapp_ai_room', {
+            state.messages[cid].push({
                 id: 'ai_' + replyTs,
                 sender: 'ByeApp AI Assistant',
-                text: generateAiAssistantReply(text),
-                time: formatShortClockForCountry(replyTs, cKey),
+                text: `Thanks for asking on ByeApp! You said: "${text}". How else can I assist you?`,
+                time: formatShortClockForCountry(replyTs, getTargetCountryKey()),
                 out: false,
                 seen: true,
                 ts: replyTs
             });
-        }, 420);
-        return;
-    }
-
-    if (firebaseDb && state.profile.uid && remoteUid) {
-        const pairKey = [state.profile.uid, remoteUid].sort().join('__');
-        firebaseDb.ref(`byeapp/dm/${pairKey}/${msgObj.id}`).set({
-            id: msgObj.id,
-            sender: msgObj.sender,
-            senderUid: msgObj.senderUid,
-            recipientUid: remoteUid,
-            text: msgObj.text,
-            time: msgObj.time,
-            delivered: isRecipientOnline,
-            seen: false,
-            ts: msgObj.ts
-        }).catch(() => {});
-        sendCloudNotificationToOwner(remoteUid, `💬 ${state.profile.name || 'ByeApp Member'}: ${text.slice(0, 50)}`, 'dm');
-    } else if (!remoteUid) {
-        showToast('Saved locally. Ask this contact to register on ByeApp to sync!');
+            saveState();
+            if (state.activeChatId === cid) renderMessages();
+            renderContacts();
+        }, 450);
+    } else if (firebaseDb) {
+        if (remoteUid) {
+            const pairKey = [myUid, remoteUid].sort().join('__');
+            firebaseDb.ref(`byeapp/typing/${pairKey}/${myUid}`).set(false).catch(() => {});
+            firebaseDb.ref(`byeapp/direct_messages/${pairKey}/${msgObj.id}`).set({
+                id: msgObj.id,
+                senderUid: myUid,
+                senderPhone: state.profile.phone || '',
+                senderName: myName,
+                text,
+                delivered: isRemoteOnlineNow,
+                seen: false,
+                ts: nowTs
+            }).catch(() => {});
+            sendCloudNotificationToOwner(remoteUid, `💬 ${myName}: ${text.slice(0, 60)}`, 'message');
+        }
     }
 }
 
@@ -6093,96 +5876,160 @@ async function sendChatImage(event) {
     if (!file) return;
     const rawCid = state.activeChatId || 'byeapp_ai_room';
     const cid = isAiAssistantRoom(rawCid) ? 'byeapp_ai_room' : rawCid;
-    const quality = state.settings.dataSaver ? 0.65 : 0.82;
-    const dataUrl = await compressImageFile(file, 800, quality);
-    const now = Date.now();
-    const cKey = getTargetCountryKey();
+    const quality = state.settings.dataSaver ? 0.58 : 0.78;
+    const dataUrl = await compressImageFile(file, 720, quality);
+    const nowTs = Date.now();
+    const myUid = state.profile.uid || 'local_user';
+    const myName = state.profile.name || 'ByeApp User';
     const remoteUid = cid === 'byeapp_ai_room' ? '' : resolveRemoteUidForContact(cid);
-    const isRecipientOnline = cid === 'byeapp_ai_room' ? true : isUserReallyOnline(remoteUid, false);
+    const isRemoteOnlineNow = remoteUid ? isUserReallyOnline(remoteUid, false) : true;
 
     const msgObj = {
-        id: 'img_' + now + '_' + Math.random().toString(36).slice(2, 6),
-        sender: state.profile.name || 'You',
-        senderUid: state.profile.uid || '',
+        id: 'img_' + nowTs,
+        senderUid: myUid,
+        sender: myName,
         imgDataUrl: dataUrl,
-        time: formatShortClockForCountry(now, cKey),
+        time: formatShortClockForCountry(nowTs, getTargetCountryKey()),
         out: true,
-        delivered: isRecipientOnline,
+        delivered: isRemoteOnlineNow,
         seen: false,
-        ts: now
+        ts: nowTs
     };
+    state.messages[cid] = state.messages[cid] || [];
+    state.messages[cid].push(msgObj);
+    saveState();
+    renderMessages();
+    renderContacts();
 
-    appendMessageToThread(cid, msgObj);
-    if (firebaseDb && state.profile.uid && remoteUid) {
-        const pairKey = [state.profile.uid, remoteUid].sort().join('__');
-        firebaseDb.ref(`byeapp/dm/${pairKey}/${msgObj.id}`).set({
+    if (cid !== 'byeapp_ai_room' && firebaseDb && remoteUid) {
+        const pairKey = [myUid, remoteUid].sort().join('__');
+        firebaseDb.ref(`byeapp/direct_messages/${pairKey}/${msgObj.id}`).set({
             id: msgObj.id,
-            sender: msgObj.sender,
-            senderUid: msgObj.senderUid,
-            recipientUid: remoteUid,
-            imgDataUrl: msgObj.imgDataUrl,
-            time: msgObj.time,
-            delivered: isRecipientOnline,
+            senderUid: myUid,
+            senderPhone: state.profile.phone || '',
+            senderName: myName,
+            imgDataUrl: dataUrl.length <= 750000 ? dataUrl : '',
+            text: '📷 Photo',
+            delivered: isRemoteOnlineNow,
             seen: false,
-            ts: msgObj.ts
+            ts: nowTs
         }).catch(() => {});
+        sendCloudNotificationToOwner(remoteUid, `📷 ${myName} sent a photo`, 'message');
     }
     event.target.value = '';
 }
 
-function getCallPeerInfo(targetId = '') {
-    const rawCid = targetId || selectedRoomContactId || state.activeChatId;
-    if (!rawCid || isAiAssistantRoom(rawCid)) return null;
-    const contact = (state.contacts || []).find(c => c.id === rawCid);
-    const remoteUid = resolveRemoteUidForContact(contact || rawCid);
-    const member = remoteUid ? membersByUid[remoteUid] : null;
-    const peerUid = remoteUid || (contact && contact.uid) || (contact && contact.id) || rawCid;
-    const peerName = (contact && contact.name) || (member && member.name) || 'ByeApp Member';
-    const peerAvatar = (member && member.avatarDataUrl) || (contact && contact.avatarDataUrl) || '';
-    const peerPhone = (contact && contact.phone) || (member && member.phone) || '';
-    return { peerUid, peerName, peerAvatar, peerPhone };
+function getRtcConfig() {
+    return {
+        iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' }
+        ]
+    };
 }
 
-function getCallPairKey(uidA, uidB) {
-    return [String(uidA), String(uidB)].sort().join('__');
-}
-
-function setCallOverlayStatus(statusMsg) {
-    const el = document.getElementById('callStatusText');
-    if (el) el.textContent = statusMsg;
-    const floatEl = document.getElementById('floatingCallLabel');
-    if (floatEl && activeCallSession) {
-        const icon = activeCallSession.callType === 'video' ? '📹' : '📞';
-        floatEl.textContent = `${icon} ${activeCallSession.peerName} • ${statusMsg} (Tap to return)`;
+function ensureRemoteAudioEl() {
+    if (!remoteCallAudioEl) {
+        remoteCallAudioEl = document.createElement('audio');
+        remoteCallAudioEl.autoplay = true;
+        remoteCallAudioEl.playsInline = true;
+        remoteCallAudioEl.style.display = 'none';
+        document.body.appendChild(remoteCallAudioEl);
     }
+    return remoteCallAudioEl;
 }
 
-/* WhatsApp-style Switching Between Call, Video Call & Chat */
-function minimizeCallToChat() {
-    if (!activeCallSession) return;
-    const peerUid = activeCallSession.peerUid;
-    document.getElementById('callOverlay')?.classList.remove('open');
-    document.getElementById('activeCallFloatingBar')?.classList.add('show');
+function createRtcPeerConnection(callId, isCaller) {
+    if (rtcPeerConnection) {
+        try { rtcPeerConnection.close(); } catch (e) {}
+    }
+    rtcPeerConnection = new RTCPeerConnection(getRtcConfig());
 
-    if (peerUid) {
-        let contact = (state.contacts || []).find(c => c.id === peerUid || c.uid === peerUid);
-        if (!contact) {
-            const member = membersByUid[peerUid] || {};
-            contact = {
-                id: peerUid,
-                uid: peerUid,
-                name: activeCallSession.peerName || member.name || 'ByeApp Member',
-                phone: member.phone || '',
-                countryKey: member.countryKey || getTargetCountryKey(),
-                avatarDataUrl: member.avatarDataUrl || '',
-                online: isUserReallyOnline(peerUid, false)
-            };
-            state.contacts.push(contact);
-            saveState();
+    if (localMediaStream) {
+        localMediaStream.getTracks().forEach(track => {
+            rtcPeerConnection.addTrack(track, localMediaStream);
+        });
+    }
+
+    rtcPeerConnection.onicecandidate = (event) => {
+        if (event.candidate && firebaseDb && callId) {
+            const subNode = isCaller ? 'callerCandidates' : 'calleeCandidates';
+            firebaseDb.ref(`byeapp/calls/${callId}/${subNode}`).push(event.candidate.toJSON()).catch(() => {});
         }
-        switchView('chats');
-        selectChatContact(contact.id);
+    };
+
+    rtcPeerConnection.ontrack = (event) => {
+        const remoteStream = event.streams && event.streams[0];
+        if (!remoteStream) return;
+        const remoteVid = document.getElementById('remoteCallVideo');
+        const audioEl = ensureRemoteAudioEl();
+        if (activeCallSession && activeCallSession.type === 'video' && remoteVid) {
+            applyNoDownloadAttributesToVideo(remoteVid);
+            remoteVid.srcObject = remoteStream;
+            remoteVid.style.display = 'block';
+            remoteVid.play().catch(() => {});
+            document.getElementById('callVoiceAvatarBox').style.display = 'none';
+        }
+        if (audioEl) {
+            audioEl.srcObject = remoteStream;
+            audioEl.play().catch(() => {});
+        }
+    };
+
+    return rtcPeerConnection;
+}
+
+function startCallTimer() {
+    if (callDurationInterval) clearInterval(callDurationInterval);
+    callStartedAt = Date.now();
+    callDurationInterval = setInterval(() => {
+        const sec = Math.floor((Date.now() - callStartedAt) / 1000);
+        const st = document.getElementById('callStatusText');
+        const formatted = formatDuration(sec);
+        if (st && activeCallSession && activeCallSession.status === 'connected') {
+            st.textContent = formatted;
+        }
+        const floatingLbl = document.getElementById('floatingCallLabel');
+        if (floatingLbl && activeCallSession) {
+            floatingLbl.textContent = `${activeCallSession.peerName || 'Call'} • ${formatted} — Tap to return`;
+        }
+    }, 1000);
+}
+
+function renderCallControls(mode) {
+    const bar = document.getElementById('callControlsBar');
+    if (!bar) return;
+    if (mode === 'incoming') {
+        bar.innerHTML = `
+            <button type="button" class="call-ctrl-btn hangup" onclick="declineIncomingCall()" title="Decline">✕</button>
+            <button type="button" class="call-ctrl-btn accept" onclick="acceptIncomingCall()" title="Accept Call">📞</button>
+        `;
+    } else {
+        const isVideo = activeCallSession && activeCallSession.type === 'video';
+        bar.innerHTML = `
+            <button type="button" class="call-ctrl-btn ${isMicMuted ? 'muted' : ''}" onclick="toggleCallMute()" title="Mute/Unmute">${isMicMuted ? '🔇' : '🎙️'}</button>
+            ${isVideo ? `<button type="button" class="call-ctrl-btn ${isCamOff ? 'muted' : ''}" onclick="toggleCallCamera()" title="Camera On/Off">${isCamOff ? '🚫' : '📹'}</button>` : ''}
+            ${!isVideo ? `<button type="button" class="call-ctrl-btn switch-video" onclick="switchCallToVideo()" title="Switch to Video Call">📹</button>` : ''}
+            <button type="button" class="call-ctrl-btn switch-chat" onclick="switchCallToChat()" title="Open Chat">💬</button>
+            <button type="button" class="call-ctrl-btn hangup" onclick="endByeAppCall()" title="End Call">✕</button>
+        `;
     }
+}
+
+function switchCallToChat() {
+    if (!activeCallSession) return;
+    const peerCid = activeCallSession.peerUid || state.activeChatId;
+    document.getElementById('callOverlay')?.classList.remove('open');
+    const floatingBar = document.getElementById('activeCallFloatingBar');
+    if (floatingBar) floatingBar.classList.add('show');
+    if (peerCid && !isAiAssistantRoom(peerCid)) {
+        switchView('chats');
+        selectChatContact(peerCid);
+    } else {
+        switchView('chats');
+    }
+    showToast('Call running in background — tap green bar to return');
 }
 
 function maximizeCallOverlay() {
@@ -6191,425 +6038,364 @@ function maximizeCallOverlay() {
     document.getElementById('callOverlay')?.classList.add('open');
 }
 
-async function switchActiveCallToVideo() {
-    if (!activeCallSession || activeCallSession.callType === 'video') return;
-    const peerId = activeCallSession.peerUid;
-    showToast('Switching to Video Call...');
-    endByeAppCall(true);
-    setTimeout(() => {
-        startByeAppCall('video', peerId);
-    }, 250);
-}
-
-function logCallEventInChat(peerUid, callType, directionLabel) {
-    if (!peerUid || isAiAssistantRoom(peerUid)) return;
-    const now = Date.now();
-    const cKey = getTargetCountryKey();
-    const icon = callType === 'video' ? '📹' : '📞';
-    const label = callType === 'video' ? 'Video Call' : 'Voice Call';
-    const contact = (state.contacts || []).find(c => c.id === peerUid || c.uid === peerUid);
-    const threadId = contact ? contact.id : peerUid;
-
-    appendMessageToThread(threadId, {
-        id: 'calllog_' + now + '_' + Math.random().toString(36).slice(2, 5),
-        sender: 'ByeApp Call',
-        text: `${icon} ${label} • ${directionLabel}`,
-        time: formatShortClockForCountry(now, cKey),
-        out: true,
-        seen: true,
-        isCallLog: true,
-        ts: now
-    });
-}
-
-function renderCallControls({ incomingPending = false, isVideo = false } = {}) {
-    const bar = document.getElementById('callControlsBar');
-    if (!bar) return;
-
-    if (incomingPending) {
-        bar.innerHTML = `
-            <button type="button" class="call-ctrl-btn hangup" onclick="rejectIncomingCall()" title="Decline">✕</button>
-            <button type="button" class="call-ctrl-btn accept" onclick="acceptIncomingCall()" title="Answer">${isVideo ? '📹' : '📞'}</button>
-        `;
-        return;
-    }
-
-    bar.innerHTML = `
-        <button type="button" class="call-ctrl-btn switch-chat" onclick="minimizeCallToChat()" title="Open Chat while on Call">💬</button>
-        <button type="button" class="call-ctrl-btn ${isMicMuted ? 'muted' : ''}" onclick="toggleCallMute()" title="Mute / Unmute">${isMicMuted ? '🔇' : '🎤'}</button>
-        ${isVideo ? `<button type="button" class="call-ctrl-btn ${isCamOff ? 'muted' : ''}" onclick="toggleCallCamera()" title="Camera On/Off">${isCamOff ? '🚫' : '📹'}</button>` : `<button type="button" class="call-ctrl-btn switch-video" onclick="switchActiveCallToVideo()" title="Switch to Video Call">📹</button>`}
-        <button type="button" class="call-ctrl-btn hangup" onclick="endByeAppCall()" title="End Call">📵</button>
-    `;
-}
-
-function toggleCallMute() {
-    isMicMuted = !isMicMuted;
-    if (localMediaStream) {
-        localMediaStream.getAudioTracks().forEach(t => { t.enabled = !isMicMuted; });
-    }
-    renderCallControls({ incomingPending: false, isVideo: activeCallSession?.callType === 'video' });
-    showToast(isMicMuted ? 'Microphone muted' : 'Microphone unmuted');
-}
-
-function toggleCallCamera() {
-    isCamOff = !isCamOff;
-    if (localMediaStream) {
-        localMediaStream.getVideoTracks().forEach(t => { t.enabled = !isCamOff; });
-    }
-    renderCallControls({ incomingPending: false, isVideo: true });
-    showToast(isCamOff ? 'Camera paused' : 'Camera active');
-}
-
-async function acquireCallMedia(isVideo) {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
+async function switchCallToVideo() {
+    if (!activeCallSession || activeCallSession.type === 'video') return;
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo ? { facingMode: 'user' } : false });
-        localMediaStream = stream;
-        const localVid = document.getElementById('localCallVideo');
-        if (localVid && isVideo) {
-            applyNoDownloadAttributesToVideo(localVid);
-            localVid.srcObject = stream;
-            localVid.style.display = 'block';
-            localVid.play().catch(() => {});
+        const vidStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+        const videoTrack = vidStream.getVideoTracks()[0];
+        if (videoTrack) {
+            if (localMediaStream) localMediaStream.addTrack(videoTrack);
+            else localMediaStream = vidStream;
+            if (rtcPeerConnection) rtcPeerConnection.addTrack(videoTrack, localMediaStream);
+            const localVid = document.getElementById('localCallVideo');
+            if (localVid) {
+                localVid.srcObject = localMediaStream;
+                localVid.style.display = 'block';
+                localVid.play().catch(() => {});
+            }
+            activeCallSession.type = 'video';
+            document.getElementById('callTypeBadge').textContent = '📹 ByeApp Video Call';
+            renderCallControls('active');
+            showToast('Switched to Video Call');
         }
-        return stream;
-    } catch (err) {
-        showToast('Microphone/camera permission denied');
-        return null;
+    } catch (e) {
+        showToast('Could not enable camera');
     }
 }
 
-function setupRtcPeerConnection(pairKey, isCaller, isVideo) {
-    const pc = new RTCPeerConnection({
-        iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' }
-        ]
-    });
-    rtcPeerConnection = pc;
-
-    if (localMediaStream) {
-        localMediaStream.getTracks().forEach(track => pc.addTrack(track, localMediaStream));
-    }
-
-    pc.ontrack = (event) => {
-        const remoteStream = event.streams && event.streams[0];
-        if (!remoteStream) return;
-        if (isVideo) {
-            const remoteVid = document.getElementById('remoteCallVideo');
-            const voiceBox = document.getElementById('callVoiceAvatarBox');
-            if (remoteVid) {
-                applyNoDownloadAttributesToVideo(remoteVid);
-                remoteVid.srcObject = remoteStream;
-                remoteVid.style.display = 'block';
-                remoteVid.play().catch(() => {});
-            }
-            if (voiceBox) voiceBox.style.display = 'none';
-        } else {
-            if (!remoteCallAudioEl) {
-                remoteCallAudioEl = new Audio();
-                remoteCallAudioEl.autoplay = true;
-            }
-            remoteCallAudioEl.srcObject = remoteStream;
-            remoteCallAudioEl.play().catch(() => {});
-        }
-        startCallDurationTimer();
-    };
-
-    pc.onicecandidate = (event) => {
-        if (event.candidate && firebaseDb) {
-            const side = isCaller ? 'callerCandidates' : 'calleeCandidates';
-            firebaseDb.ref(`byeapp/calls/${pairKey}/${side}`).push(event.candidate.toJSON()).catch(() => {});
-        }
-    };
-
-    pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'connected') {
-            startCallDurationTimer();
-        } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
-            endByeAppCall();
-        }
-    };
-
-    return pc;
+function openCallOverlayUI({ peerName, peerAvatar, callType, statusText, mode }) {
+    document.getElementById('activeCallFloatingBar')?.classList.remove('show');
+    document.getElementById('callTypeBadge').textContent = callType === 'video' ? '📹 ByeApp Video Call' : '📞 ByeApp Voice Call';
+    document.getElementById('callPeerName').textContent = peerName || 'ByeApp Member';
+    document.getElementById('callStatusText').textContent = statusText || 'Calling...';
+    const avEl = document.getElementById('callPeerAvatar');
+    if (avEl) avEl.innerHTML = renderAvatarHtml(peerName || 'U', peerAvatar || '');
+    document.getElementById('callVoiceAvatarBox').style.display = 'flex';
+    document.getElementById('remoteCallVideo').style.display = 'none';
+    document.getElementById('localCallVideo').style.display = 'none';
+    renderCallControls(mode);
+    document.getElementById('callOverlay')?.classList.add('open');
 }
 
-function startCallDurationTimer() {
-    if (callDurationInterval) return;
-    stopIncomingRingtone();
-    callStartedAt = Date.now();
-    setCallOverlayStatus('00:00 • Connected');
-    callDurationInterval = setInterval(() => {
-        const sec = Math.floor((Date.now() - callStartedAt) / 1000);
-        setCallOverlayStatus(`${formatDuration(sec)} • Connected`);
-    }, 1000);
-}
-
-async function startByeAppCall(callType = 'audio', explicitTargetId = '') {
-    const sess = ensureActiveCallSession();
-    if (!sess || !isAuthenticatedLoggedInUser(sess.uid)) {
-        showToast('Please log in to place a call');
+async function startByeAppCall(callType = 'audio', targetContactId = '') {
+    const rawCid = targetContactId || state.activeChatId || '';
+    if (!rawCid || isAiAssistantRoom(rawCid)) {
+        showToast('Please select a saved contact to call');
         return;
     }
-    const peer = getCallPeerInfo(explicitTargetId);
-    if (!peer || !peer.peerUid) {
-        showToast('Select a saved contact first');
-        return;
-    }
+    const contact = (state.contacts || []).find(c => c.id === rawCid);
+    const resolvedUid = resolveRemoteUidForContact(contact || rawCid);
+    const member = resolvedUid ? membersByUid[resolvedUid] : null;
+    const peerName = (contact && contact.name) || (member && member.name) || 'ByeApp Member';
+    const peerAvatar = (member && member.avatarDataUrl) || (contact && contact.avatarDataUrl) || '';
 
-    const isVideo = callType === 'video';
+    const callId = 'call_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     isMicMuted = false;
     isCamOff = false;
 
-    const myUid = sess.uid;
-    const pairKey = getCallPairKey(myUid, peer.peerUid);
     activeCallSession = {
-        pairKey,
-        callType,
-        peerUid: peer.peerUid,
-        peerName: peer.peerName,
-        peerAvatar: peer.peerAvatar,
-        isCaller: true
+        callId,
+        type: callType,
+        role: 'caller',
+        peerUid: resolvedUid || rawCid,
+        peerName,
+        status: 'calling'
     };
 
-    document.getElementById('activeCallFloatingBar')?.classList.remove('show');
-    document.getElementById('callTypeBadge').textContent = isVideo ? '📹 ByeApp Video Call' : '📞 ByeApp Voice Call';
-    document.getElementById('callPeerName').textContent = peer.peerName;
-    document.getElementById('callPeerAvatar').innerHTML = renderAvatarHtml(peer.peerName, peer.peerAvatar);
-    document.getElementById('remoteCallVideo').style.display = 'none';
-    document.getElementById('localCallVideo').style.display = 'none';
-    document.getElementById('callVoiceAvatarBox').style.display = 'flex';
-    setCallOverlayStatus('Ringing...');
-    renderCallControls({ incomingPending: false, isVideo });
-    document.getElementById('callOverlay')?.classList.add('open');
+    openCallOverlayUI({
+        peerName,
+        peerAvatar,
+        callType,
+        statusText: resolvedUid ? 'Ringing on Firebase...' : 'Calling saved contact...',
+        mode: 'active'
+    });
 
-    logCallEventInChat(peer.peerUid, callType, 'Outgoing');
-    await acquireCallMedia(isVideo);
+    appendCallEventToChat(rawCid, callType === 'video' ? `📹 Outgoing video call to ${peerName}` : `📞 Outgoing voice call to ${peerName}`);
 
-    if (firebaseDb) {
-        const callRef = firebaseDb.ref(`byeapp/calls/${pairKey}`);
-        await callRef.remove().catch(() => {});
-
-        const pc = setupRtcPeerConnection(pairKey, true, isVideo);
-        let offerSdp = null;
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
-            const offer = await pc.createOffer();
+            localMediaStream = await navigator.mediaDevices.getUserMedia({
+                audio: true,
+                video: callType === 'video' ? { facingMode: 'user' } : false
+            });
+            if (callType === 'video') {
+                const localVid = document.getElementById('localCallVideo');
+                if (localVid) {
+                    applyNoDownloadAttributesToVideo(localVid);
+                    localVid.srcObject = localMediaStream;
+                    localVid.style.display = 'block';
+                    localVid.play().catch(() => {});
+                }
+            }
+        } catch (err) {
+            showToast('Microphone/Camera permission denied');
+        }
+    }
+
+    if (firebaseDb && state.profile.uid && resolvedUid) {
+        const pc = createRtcPeerConnection(callId, true);
+        let offer = null;
+        try {
+            offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
-            offerSdp = { type: offer.type, sdp: offer.sdp };
         } catch (e) {}
 
-        await callRef.set({
-            callerUid: myUid,
+        await firebaseDb.ref(`byeapp/calls/${callId}`).set({
+            id: callId,
+            type: callType,
+            callerUid: state.profile.uid,
             callerName: state.profile.name || 'ByeApp Member',
             callerAvatar: state.profile.avatarDataUrl || '',
-            calleeUid: peer.peerUid,
-            calleeName: peer.peerName,
-            callType,
+            calleeUid: resolvedUid,
             status: 'ringing',
-            offer: offerSdp,
+            offer: offer ? { type: offer.type, sdp: offer.sdp } : null,
             ts: Date.now()
         }).catch(() => {});
 
-        callRef.onDisconnect().remove().catch(() => {});
+        sendCloudNotificationToOwner(resolvedUid, `${callType === 'video' ? '📹 Incoming video call' : '📞 Incoming voice call'} from ${state.profile.name || 'ByeApp Member'}`, 'call');
 
-        callRef.on('value', async (snap) => {
-            const data = snap.val();
-            if (!data) {
-                if (activeCallSession && activeCallSession.pairKey === pairKey) {
-                    endByeAppCall(true);
-                }
+        firebaseDb.ref(`byeapp/calls/${callId}`).on('value', async (snap) => {
+            const val = snap.val();
+            if (!val) {
+                if (activeCallSession && activeCallSession.callId === callId) endByeAppCall(true);
                 return;
             }
-            if (data.status === 'rejected') {
-                showToast(`${peer.peerName} declined the call`);
+            if (val.status === 'ended' || val.status === 'declined') {
+                showToast(val.status === 'declined' ? 'Call declined' : 'Call ended');
                 endByeAppCall(true);
                 return;
             }
-            if (data.status === 'ended') {
-                endByeAppCall(true);
-                return;
-            }
-            if (data.answer && rtcPeerConnection && !rtcPeerConnection.currentRemoteDescription) {
+            if (val.answer && rtcPeerConnection && !rtcPeerConnection.currentRemoteDescription) {
                 try {
-                    await rtcPeerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
-                    setCallOverlayStatus('Connected');
+                    await rtcPeerConnection.setRemoteDescription(new RTCSessionDescription(val.answer));
+                    if (activeCallSession) {
+                        activeCallSession.status = 'connected';
+                        startCallTimer();
+                    }
                 } catch (e) {}
             }
         });
 
-        callRef.child('calleeCandidates').on('child_added', async (snap) => {
+        firebaseDb.ref(`byeapp/calls/${callId}/calleeCandidates`).on('child_added', async (snap) => {
             const cand = snap.val();
             if (cand && rtcPeerConnection) {
                 try { await rtcPeerConnection.addIceCandidate(new RTCIceCandidate(cand)); } catch (e) {}
             }
         });
+    } else {
+        setTimeout(() => {
+            if (activeCallSession && activeCallSession.callId === callId) {
+                document.getElementById('callStatusText').textContent = 'Connected (Offline Demo)';
+                activeCallSession.status = 'connected';
+                startCallTimer();
+            }
+        }, 1200);
     }
 }
 
-function handleIncomingFirebaseCall(pairKey, callData) {
+function handleIncomingCallData(callData) {
+    if (!callData || !callData.id || callData.status !== 'ringing') return;
     if (activeCallSession) return;
-    const isVideo = callData.callType === 'video';
     activeCallSession = {
-        pairKey,
-        callType: callData.callType || 'audio',
+        callId: callData.id,
+        type: callData.type || 'audio',
+        role: 'callee',
         peerUid: callData.callerUid,
         peerName: callData.callerName || 'ByeApp Member',
-        peerAvatar: callData.callerAvatar || '',
-        isCaller: false,
-        offer: callData.offer || null
+        offer: callData.offer || null,
+        status: 'ringing'
     };
-
-    document.getElementById('activeCallFloatingBar')?.classList.remove('show');
-    document.getElementById('callTypeBadge').textContent = isVideo ? '📹 Incoming Video Call' : '📞 Incoming Voice Call';
-    document.getElementById('callPeerName').textContent = activeCallSession.peerName;
-    document.getElementById('callPeerAvatar').innerHTML = renderAvatarHtml(activeCallSession.peerName, activeCallSession.peerAvatar);
-    document.getElementById('remoteCallVideo').style.display = 'none';
-    document.getElementById('localCallVideo').style.display = 'none';
-    document.getElementById('callVoiceAvatarBox').style.display = 'flex';
-    setCallOverlayStatus(isVideo ? 'Incoming video call...' : 'Incoming voice call...');
-    renderCallControls({ incomingPending: true, isVideo });
-    document.getElementById('callOverlay')?.classList.add('open');
+    openCallOverlayUI({
+        peerName: callData.callerName || 'ByeApp Member',
+        peerAvatar: callData.callerAvatar || '',
+        callType: callData.type || 'audio',
+        statusText: callData.type === 'video' ? 'Incoming Video Call...' : 'Incoming Voice Call...',
+        mode: 'incoming'
+    });
 
     startIncomingRingtone();
     triggerBrowserNotification(
-        isVideo ? `📹 Incoming Video Call` : `📞 Incoming Voice Call`,
-        `${activeCallSession.peerName} is calling you on ByeApp`
+        callData.type === 'video' ? '📹 Incoming ByeApp Video Call' : '📞 Incoming ByeApp Voice Call',
+        `${callData.callerName || 'ByeApp Member'} is calling you...`
     );
 
     if (firebaseDb) {
-        firebaseDb.ref(`byeapp/calls/${pairKey}`).on('value', (snap) => {
-            const d = snap.val();
-            if (!d || d.status === 'ended' || d.status === 'rejected') {
-                if (activeCallSession && activeCallSession.pairKey === pairKey) {
-                    endByeAppCall(true);
-                }
+        firebaseDb.ref(`byeapp/calls/${callData.id}`).on('value', (snap) => {
+            const val = snap.val();
+            if (!val || val.status === 'ended' || val.status === 'declined') {
+                stopIncomingRingtone();
+                if (activeCallSession && activeCallSession.callId === callData.id) endByeAppCall(true);
             }
         });
     }
 }
 
 async function acceptIncomingCall() {
-    if (!activeCallSession) return;
     stopIncomingRingtone();
-    const { pairKey, callType, offer, peerUid } = activeCallSession;
-    const isVideo = callType === 'video';
-    setCallOverlayStatus('Connecting...');
-    renderCallControls({ incomingPending: false, isVideo });
+    if (!activeCallSession) return;
+    const { callId, type, offer } = activeCallSession;
 
-    logCallEventInChat(peerUid, callType, 'Answered');
-    await acquireCallMedia(isVideo);
-
-    if (firebaseDb) {
-        const callRef = firebaseDb.ref(`byeapp/calls/${pairKey}`);
-        const pc = setupRtcPeerConnection(pairKey, false, isVideo);
-        let answerSdp = null;
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
-            if (offer) {
-                await pc.setRemoteDescription(new RTCSessionDescription(offer));
-                const answer = await pc.createAnswer();
-                await pc.setLocalDescription(answer);
-                answerSdp = { type: answer.type, sdp: answer.sdp };
+            localMediaStream = await navigator.mediaDevices.getUserMedia({
+                audio: true,
+                video: type === 'video' ? { facingMode: 'user' } : false
+            });
+            if (type === 'video') {
+                const localVid = document.getElementById('localCallVideo');
+                if (localVid) {
+                    applyNoDownloadAttributesToVideo(localVid);
+                    localVid.srcObject = localMediaStream;
+                    localVid.style.display = 'block';
+                    localVid.play().catch(() => {});
+                }
             }
+        } catch (err) {}
+    }
+
+    activeCallSession.status = 'connected';
+    renderCallControls('active');
+    startCallTimer();
+
+    if (firebaseDb && offer) {
+        const pc = createRtcPeerConnection(callId, false);
+        try {
+            await pc.setRemoteDescription(new RTCSessionDescription(offer));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            await firebaseDb.ref(`byeapp/calls/${callId}`).update({
+                status: 'connected',
+                answer: { type: answer.type, sdp: answer.sdp }
+            });
+            firebaseDb.ref(`byeapp/calls/${callId}/callerCandidates`).on('child_added', async (snap) => {
+                const cand = snap.val();
+                if (cand && rtcPeerConnection) {
+                    try { await rtcPeerConnection.addIceCandidate(new RTCIceCandidate(cand)); } catch (e) {}
+                }
+            });
         } catch (e) {}
-
-        await callRef.update({
-            status: 'connected',
-            answer: answerSdp
-        }).catch(() => {});
-
-        callRef.child('callerCandidates').on('child_added', async (snap) => {
-            const cand = snap.val();
-            if (cand && rtcPeerConnection) {
-                try { await rtcPeerConnection.addIceCandidate(new RTCIceCandidate(cand)); } catch (e) {}
-            }
-        });
     }
 }
 
-function rejectIncomingCall() {
+function declineIncomingCall() {
     stopIncomingRingtone();
     if (activeCallSession && firebaseDb) {
-        firebaseDb.ref(`byeapp/calls/${activeCallSession.pairKey}`).update({ status: 'rejected' }).catch(() => {});
+        firebaseDb.ref(`byeapp/calls/${activeCallSession.callId}`).update({ status: 'declined' }).catch(() => {});
     }
     endByeAppCall(true);
 }
 
-function endByeAppCall(silent = false) {
+function toggleCallMute() {
+    isMicMuted = !isMicMuted;
+    if (localMediaStream) localMediaStream.getAudioTracks().forEach(t => { t.enabled = !isMicMuted; });
+    renderCallControls('active');
+}
+
+function toggleCallCamera() {
+    isCamOff = !isCamOff;
+    if (localMediaStream) localMediaStream.getVideoTracks().forEach(t => { t.enabled = !isCamOff; });
+    renderCallControls('active');
+}
+
+function endByeAppCall(fromRemote = false) {
     stopIncomingRingtone();
     if (callDurationInterval) { clearInterval(callDurationInterval); callDurationInterval = null; }
-    if (rtcPeerConnection) {
-        try { rtcPeerConnection.close(); } catch (e) {}
-        rtcPeerConnection = null;
-    }
-    if (localMediaStream) {
-        localMediaStream.getTracks().forEach(t => t.stop());
-        localMediaStream = null;
-    }
-    if (remoteCallAudioEl) {
-        remoteCallAudioEl.pause();
-        remoteCallAudioEl.srcObject = null;
-    }
-    const localVid = document.getElementById('localCallVideo');
-    const remoteVid = document.getElementById('remoteCallVideo');
-    if (localVid) localVid.srcObject = null;
-    if (remoteVid) remoteVid.srcObject = null;
-
-    if (activeCallSession && firebaseDb) {
-        const ref = firebaseDb.ref(`byeapp/calls/${activeCallSession.pairKey}`);
-        ref.off();
-        if (!silent) {
-            ref.update({ status: 'ended' }).catch(() => {});
-            setTimeout(() => ref.remove().catch(() => {}), 800);
-        }
-    }
-
+    const endedSession = activeCallSession;
     activeCallSession = null;
+
+    if (endedSession && !fromRemote && firebaseDb) {
+        firebaseDb.ref(`byeapp/calls/${endedSession.callId}`).update({ status: 'ended' }).catch(() => {});
+    }
+    if (endedSession && firebaseDb) {
+        firebaseDb.ref(`byeapp/calls/${endedSession.callId}`).off();
+        firebaseDb.ref(`byeapp/calls/${endedSession.callId}/callerCandidates`).off();
+        firebaseDb.ref(`byeapp/calls/${endedSession.callId}/calleeCandidates`).off();
+    }
+    if (rtcPeerConnection) { try { rtcPeerConnection.close(); } catch (e) {} rtcPeerConnection = null; }
+    if (localMediaStream) { localMediaStream.getTracks().forEach(t => t.stop()); localMediaStream = null; }
+    const remoteVid = document.getElementById('remoteCallVideo');
+    const localVid = document.getElementById('localCallVideo');
+    if (remoteVid) remoteVid.srcObject = null;
+    if (localVid) localVid.srcObject = null;
+    if (remoteCallAudioEl) remoteCallAudioEl.srcObject = null;
     document.getElementById('activeCallFloatingBar')?.classList.remove('show');
     document.getElementById('callOverlay')?.classList.remove('open');
-    if (!silent) showToast('Call ended');
+}
+
+async function handleProfileAvatarUpload(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const dataUrl = await compressImageFile(file, 360, 0.85);
+    state.profile.avatarDataUrl = dataUrl;
+    saveState();
+    syncProfileVisuals();
+    if (firebaseDb && state.profile.uid) {
+        firebaseDb.ref(`byeapp/members/${state.profile.uid}`).update({ avatarDataUrl: dataUrl, updatedAt: Date.now() }).catch(() => {});
+    }
+    showToast('Profile picture updated!');
+    event.target.value = '';
+}
+
+function removeProfileAvatar() {
+    state.profile.avatarDataUrl = '';
+    saveState();
+    syncProfileVisuals();
+    showToast('Profile picture removed');
+}
+
+function syncProfileVisuals() {
+    const avHtml = renderAvatarHtml(state.profile.name, state.profile.avatarDataUrl);
+    ['composerAvatar', 'profileBigAvatar', 'settingsAvatarPreview'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = avHtml;
+    });
 }
 
 function renderProfileView() {
-    const p = state.profile;
-    const bigAv = document.getElementById('profileBigAvatar');
-    if (bigAv) bigAv.innerHTML = renderAvatarHtml(p.name, p.avatarDataUrl);
-    document.getElementById('profileDisplayName').textContent = p.name || 'ByeApp User';
-    document.getElementById('profileHandle').textContent = p.handle || '@user.byeapp';
-    document.getElementById('profilePhoneDisplay').textContent = p.phone || '';
-    document.getElementById('profileEmailDisplay').textContent = p.email || '';
-    document.getElementById('profileBio').textContent = p.bio || '';
+    syncProfileVisuals();
+    document.getElementById('profileDisplayName').textContent = state.profile.name || 'ByeApp User';
+    document.getElementById('profileHandle').textContent = state.profile.handle || '@user.byeapp';
+    document.getElementById('profilePhoneDisplay').textContent = state.profile.phone || '';
+    document.getElementById('profileEmailDisplay').textContent = state.profile.email || '';
+    document.getElementById('profileBio').textContent = state.profile.bio || '';
 
-    const echoCount = (p.echoMates || []).length;
+    const privacyPill = document.getElementById('profilePrivacyPill');
+    if (privacyPill) {
+        const isPriv = state.settings.privateAccount !== false;
+        privacyPill.textContent = isPriv ? '🔒 Private Account' : '🌍 Public Account';
+    }
+
+    const myUid = state.profile.uid || '';
+    const myPosts = (state.posts || []).filter(p => p.uid === myUid && p.type !== 'video' && p.type !== 'reel' && p.type !== 'vibe');
+    const totalViews = myPosts.reduce((sum, p) => sum + Number(p.views || 0), 0);
+    const echoCount = (state.profile.echoMates || []).length;
+
     document.getElementById('profileEchoMatesUnderName').textContent = `${echoCount} EchoMates`;
     document.getElementById('statEchoMates').textContent = String(echoCount);
+    document.getElementById('statTotalViews').textContent = String(totalViews);
+    document.getElementById('statStories').textContent = String(getValidStories().length);
+    document.getElementById('statPosts').textContent = String(myPosts.length);
     document.getElementById('echoMatesSubBadge').textContent = `${echoCount} EchoMates`;
 
-    const myUid = p.uid || '';
-    const myPosts = (state.posts || []).filter(item => item.uid === myUid && item.type !== 'video' && item.type !== 'reel');
-    const myStories = getValidStories().filter(s => s.uid === myUid);
-    const totalViews = myPosts.reduce((sum, item) => sum + Number(item.views || 0), 0);
-
-    document.getElementById('statTotalViews').textContent = String(totalViews);
-    document.getElementById('statStories').textContent = String(myStories.length);
-    document.getElementById('statPosts').textContent = String(myPosts.length);
-
-    const matesEl = document.getElementById('myEchoMatesList');
-    if (matesEl) {
+    const matesList = document.getElementById('myEchoMatesList');
+    if (matesList) {
         if (!echoCount) {
-            matesEl.innerHTML = `<p style="color:var(--text-secondary);font-size:0.84rem;">No EchoMates yet. Tap + EchoMate on any creator to connect!</p>`;
+            matesList.innerHTML = `<p style="color:var(--text-secondary);font-size:0.84rem;">No EchoMates yet. Tap + EchoMate on any creator to connect!</p>`;
         } else {
-            matesEl.innerHTML = (p.echoMates || []).map(uid => {
-                const m = membersByUid[uid] || { uid, name: 'ByeApp Creator', handle: '@creator.byeapp' };
+            matesList.innerHTML = state.profile.echoMates.map(uid => {
+                const m = membersByUid[uid];
+                const name = m ? m.name : 'ByeApp Member';
+                const onlineNow = isUserReallyOnline(uid, false);
                 return `
-                    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--bg-elevated);border-radius:var(--radius-md);">
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <div class="avatar-circle" style="width:34px;height:34px;font-size:0.8rem;">${renderAvatarHtml(m.name, m.avatarDataUrl)}</div>
-                            <div>
-                                <div style="font-size:0.86rem;font-weight:700;">${escapeHtml(m.name)}</div>
-                                <div style="font-size:0.72rem;color:var(--text-secondary);">${escapeHtml(m.handle || '')}</div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--bg-elevated);border-radius:var(--radius-sm);">
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <div class="avatar-wrap">
+                                <div class="avatar-circle" style="width:32px;height:32px;font-size:0.75rem;">${renderAvatarHtml(name, m?.avatarDataUrl)}</div>
+                                <span class="online-badge-dot ${onlineNow ? '' : 'offline'}"></span>
                             </div>
+                            <strong style="font-size:0.86rem;">${escapeHtml(name)}</strong>
                         </div>
-                        <button type="button" class="echomate-btn following" onclick="toggleEchoMate('${escapeHtml(uid)}', '${escapeHtml(m.name)}')">✓ EchoMate</button>
+                        <button type="button" class="chip-btn" style="padding:4px 10px;font-size:0.74rem;" onclick="toggleEchoMate('${escapeHtml(uid)}', '${escapeHtml(name)}')">Remove</button>
                     </div>
                 `;
             }).join('');
@@ -6619,15 +6405,15 @@ function renderProfileView() {
     const uploadsEl = document.getElementById('myUploadsList');
     if (uploadsEl) {
         if (!myPosts.length) {
-            uploadsEl.innerHTML = `<p style="color:var(--text-secondary);font-size:0.84rem;">No uploads yet. Tap + New Upload to publish globally!</p>`;
+            uploadsEl.innerHTML = `<p style="color:var(--text-secondary);font-size:0.84rem;">No uploads yet.</p>`;
         } else {
-            uploadsEl.innerHTML = myPosts.map(item => `
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;background:var(--bg-elevated);border-radius:var(--radius-md);">
+            uploadsEl.innerHTML = myPosts.map(p => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg-elevated);border-radius:var(--radius-sm);gap:10px;">
                     <div style="min-width:0;">
-                        <div style="font-size:0.86rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.text || 'Photo Post')}</div>
-                        <div style="font-size:0.72rem;color:var(--text-secondary);">👁️ ${Number(item.views || 0)} views • ❤️ ${Number(item.likes || 0)} likes • ${formatUploadTimestamp(item.ts, item)}</div>
+                        <strong style="font-size:0.86rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.text || 'Photo Post')}</strong>
+                        <span style="font-size:0.72rem;color:var(--text-secondary);">👁️ ${Number(p.views || 0)} views • ❤️ ${Number(p.likes || 0)} likes</span>
                     </div>
-                    <button type="button" class="chip-btn" style="color:var(--danger);" onclick="deletePostItem('${escapeHtml(item.id)}')">Delete</button>
+                    <button type="button" class="chip-btn" style="color:var(--danger);padding:4px 8px;" onclick="deletePostItem('${escapeHtml(p.id)}')">Delete</button>
                 </div>
             `).join('');
         }
@@ -6636,151 +6422,125 @@ function renderProfileView() {
 
 function renderSettingsViewsDashboard() {
     const myUid = state.profile.uid || '';
-    const myPosts = (state.posts || []).filter(p => p.uid === myUid && p.type !== 'video' && p.type !== 'reel');
-    const allTimeViews = myPosts.reduce((sum, p) => sum + Number(p.views || 0), 0);
-    document.getElementById('dashAllTimeViews').textContent = String(allTimeViews);
-    document.getElementById('dashUniqueViewers').textContent = String(Math.ceil(allTimeViews * 0.85));
+    const myPosts = (state.posts || []).filter(p => p.uid === myUid && p.type !== 'video' && p.type !== 'reel' && p.type !== 'vibe');
+    const allViews = myPosts.reduce((sum, p) => sum + Number(p.views || 0), 0);
+    document.getElementById('dashAllTimeViews').textContent = String(allViews);
+    document.getElementById('dashUniqueViewers').textContent = String(Math.max(allViews > 0 ? 1 : 0, Math.round(allViews * 0.72)));
     document.getElementById('dashTotalVideos').textContent = String(myPosts.length);
 
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const todayViews = myPosts.reduce((sum, p) => sum + Number((p.dailyViews && p.dailyViews[todayStr]) || 0), 0);
-    document.getElementById('dashTodayViewsBadge').textContent = `Today: ${todayViews} views`;
+    const breakdown = document.getElementById('dashVideoBreakdown');
+    if (breakdown) {
+        breakdown.innerHTML = myPosts.slice(0, 5).map(p => `
+            <div style="display:flex;justify-content:space-between;font-size:0.8rem;padding:6px 10px;background:var(--bg-elevated);border-radius:var(--radius-sm);">
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.text || 'Photo Post')}</span>
+                <strong style="color:var(--accent);">${Number(p.views || 0)} views</strong>
+            </div>
+        `).join('') || `<p style="font-size:0.8rem;color:var(--text-secondary);">Publish posts to see live views analytics.</p>`;
+    }
 
-    const dailyChartEl = document.getElementById('dashDailyViewsChart');
-    if (dailyChartEl) {
-        const days = [];
-        for (let i = 6; i >= 0; i--) {
-            const d = new Date(Date.now() - i * 86400000);
-            const key = d.toISOString().slice(0, 10);
-            const count = myPosts.reduce((sum, p) => sum + Number((p.dailyViews && p.dailyViews[key]) || 0), 0);
-            days.push({ label: d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }), count });
-        }
-        const maxVal = Math.max(1, ...days.map(d => d.count));
-        dailyChartEl.innerHTML = days.map(d => `
-            <div style="display:flex;align-items:center;gap:8px;font-size:0.76rem;">
-                <span style="width:95px;color:var(--text-secondary);flex-shrink:0;">${escapeHtml(d.label)}</span>
-                <div style="flex:1;height:8px;background:var(--bg-elevated);border-radius:999px;overflow:hidden;">
-                    <div style="width:${Math.round((d.count / maxVal) * 100)}%;height:100%;background:var(--accent);"></div>
+    const dailyChart = document.getElementById('dashDailyViewsChart');
+    const todayKey = new Date().toISOString().slice(0, 10);
+    let todayTotal = 0;
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400000);
+        const key = d.toISOString().slice(0, 10);
+        const count = myPosts.reduce((s, p) => s + Number((p.dailyViews && p.dailyViews[key]) || 0), 0);
+        if (key === todayKey) todayTotal = count;
+        days.push({ label: key.slice(5), count });
+    }
+    const maxVal = Math.max(1, ...days.map(x => x.count));
+    document.getElementById('dashTodayViewsBadge').textContent = `Today: ${todayTotal} views`;
+    if (dailyChart) {
+        dailyChart.innerHTML = days.map(d => `
+            <div style="display:flex;align-items:center;gap:8px;font-size:0.74rem;">
+                <span style="width:44px;color:var(--text-secondary);">${d.label}</span>
+                <div style="flex:1;height:10px;background:var(--bg-elevated);border-radius:999px;overflow:hidden;">
+                    <div style="width:${Math.round((d.count / maxVal) * 100)}%;height:100%;background:var(--accent);border-radius:999px;"></div>
                 </div>
-                <span style="width:45px;text-align:right;font-weight:700;">${d.count}</span>
+                <strong style="width:28px;text-align:right;">${d.count}</strong>
             </div>
         `).join('');
     }
 }
 
 function syncSettingsInputs() {
-    const p = state.profile;
-    const s = state.settings;
-    document.getElementById('setEmail').value = p.email || '';
-    document.getElementById('setDisplayName').value = p.name || '';
-    document.getElementById('setHandle').value = p.handle || '';
-    document.getElementById('setPhone').value = p.phone || '';
-    document.getElementById('setBio').value = p.bio || '';
-    const prev = document.getElementById('settingsAvatarPreview');
-    if (prev) prev.innerHTML = renderAvatarHtml(p.name, p.avatarDataUrl);
+    document.getElementById('setEmail').value = state.profile.email || '';
+    document.getElementById('setDisplayName').value = state.profile.name || '';
+    document.getElementById('setHandle').value = state.profile.handle || '';
+    document.getElementById('setPhone').value = state.profile.phone || '';
+    document.getElementById('setBio').value = state.profile.bio || '';
 
-    document.getElementById('selectChatWallpaper').value = s.chatWallpaper || 'default';
-    document.getElementById('togglePrivateAccount').checked = s.privateAccount !== false;
-    document.getElementById('selectWhoCanMessage').value = s.whoCanMessage || 'contacts';
-    document.getElementById('selectDefaultAudience').value = s.defaultAudience || 'public';
-    document.getElementById('toggleDataSaver').checked = Boolean(s.dataSaver);
-    document.getElementById('toggleSearchAlerts').checked = s.searchAlerts !== false;
-    document.getElementById('toggleReceipts').checked = s.readReceipts !== false;
-    document.getElementById('toggleEnterSend').checked = s.enterSend !== false;
-}
+    document.getElementById('selectChatWallpaper').value = state.settings.chatWallpaper || 'default';
+    document.getElementById('selectWhoCanMessage').value = state.settings.whoCanMessage || 'contacts';
+    document.getElementById('selectDefaultAudience').value = state.settings.defaultAudience || 'public';
 
-async function handleProfileAvatarUpload(event) {
-    const file = event.target.files && event.target.files[0];
-    if (!file) return;
-    const compressed = await compressImageFile(file, 320, 0.85);
-    state.profile.avatarDataUrl = compressed;
-    saveState();
-    updateTopAndComposerAvatars();
-    syncSettingsInputs();
-    renderProfileView();
-    if (firebaseDb && state.profile.uid) {
-        firebaseDb.ref(`byeapp/members/${state.profile.uid}`).update({ avatarDataUrl: compressed, updatedAt: Date.now() }).catch(() => {});
-    }
-    showToast('Profile photo updated!');
-}
+    document.getElementById('togglePrivateAccount').checked = state.settings.privateAccount !== false;
+    document.getElementById('toggleDataSaver').checked = Boolean(state.settings.dataSaver);
+    document.getElementById('toggleSearchAlerts').checked = state.settings.searchAlerts !== false;
+    document.getElementById('toggleReceipts').checked = state.settings.readReceipts !== false;
+    document.getElementById('toggleEnterSend').checked = state.settings.enterSend !== false;
 
-function removeProfileAvatar() {
-    state.profile.avatarDataUrl = '';
-    saveState();
-    updateTopAndComposerAvatars();
-    syncSettingsInputs();
-    renderProfileView();
-    showToast('Profile photo removed');
+    const isLight = state.profile.colorMode === 'light';
+    document.getElementById('btnDarkMode')?.classList.toggle('active', !isLight);
+    document.getElementById('btnLightMode')?.classList.toggle('active', isLight);
 }
 
 function saveProfileSettings() {
-    const name = (document.getElementById('setDisplayName')?.value || '').trim();
-    const handle = (document.getElementById('setHandle')?.value || '').trim();
-    const phone = (document.getElementById('setPhone')?.value || '').trim();
-    const bio = (document.getElementById('setBio')?.value || '').trim();
-    if (name) state.profile.name = name;
-    if (handle) state.profile.handle = handle.startsWith('@') ? handle : '@' + handle;
-    if (phone) {
-        state.profile.phone = phone;
-        const detectedCk = resolveCountryKeyFromPhone(phone);
-        if (detectedCk) state.profile.countryKey = detectedCk;
-    }
-    state.profile.bio = bio;
+    state.profile.name = (document.getElementById('setDisplayName')?.value || '').trim() || state.profile.name;
+    state.profile.handle = (document.getElementById('setHandle')?.value || '').trim() || state.profile.handle;
+    state.profile.phone = (document.getElementById('setPhone')?.value || '').trim() || state.profile.phone;
+    state.profile.bio = (document.getElementById('setBio')?.value || '').trim();
     saveState();
-    updateTopAndComposerAvatars();
+    syncProfileVisuals();
     renderProfileView();
     if (firebaseDb && state.profile.uid) {
         firebaseDb.ref(`byeapp/members/${state.profile.uid}`).update({
             name: state.profile.name,
             handle: state.profile.handle,
             phone: state.profile.phone,
-            countryKey: state.profile.countryKey || getTargetCountryKey(),
             bio: state.profile.bio,
             updatedAt: Date.now()
         }).catch(() => {});
     }
-    showToast('ByeApp settings saved & synced!');
+    showToast('Settings saved & synced!');
 }
 
 function setColorMode(mode) {
     state.profile.colorMode = mode === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-mode', state.profile.colorMode);
-    document.getElementById('btnDarkMode')?.classList.toggle('active', state.profile.colorMode === 'dark');
-    document.getElementById('btnLightMode')?.classList.toggle('active', state.profile.colorMode === 'light');
     saveState();
+    syncSettingsInputs();
 }
 
 function setTheme(theme) {
-    state.profile.theme = theme || 'cyan';
-    document.documentElement.setAttribute('data-theme', state.profile.theme);
+    state.profile.theme = theme;
+    document.documentElement.setAttribute('data-theme', theme);
     saveState();
+    showToast(`Theme changed to ${theme}`);
 }
 
 function saveToggles() {
     state.settings.chatWallpaper = document.getElementById('selectChatWallpaper')?.value || 'default';
-    state.settings.privateAccount = Boolean(document.getElementById('togglePrivateAccount')?.checked);
-    state.settings.showPresence = true;
-    state.settings.lastSeenAudience = 'everyone';
     state.settings.whoCanMessage = document.getElementById('selectWhoCanMessage')?.value || 'contacts';
     state.settings.defaultAudience = document.getElementById('selectDefaultAudience')?.value || 'public';
-    state.settings.dataSaver = Boolean(document.getElementById('toggleDataSaver')?.checked);
-    state.settings.searchAlerts = Boolean(document.getElementById('toggleSearchAlerts')?.checked);
-    state.settings.readReceipts = Boolean(document.getElementById('toggleReceipts')?.checked);
-    state.settings.enterSend = Boolean(document.getElementById('toggleEnterSend')?.checked);
+    state.settings.privateAccount = document.getElementById('togglePrivateAccount')?.checked;
+    state.settings.dataSaver = document.getElementById('toggleDataSaver')?.checked;
+    state.settings.searchAlerts = document.getElementById('toggleSearchAlerts')?.checked;
+    state.settings.readReceipts = document.getElementById('toggleReceipts')?.checked;
+    state.settings.enterSend = document.getElementById('toggleEnterSend')?.checked;
     saveState();
     renderMessages();
-    showToast('Settings updated');
+    renderProfileView();
+    showToast('Preferences updated');
 }
 
 function savePinLock() {
-    const pin = (document.getElementById('setPinInput')?.value || '').trim();
-    if (pin && (!/^\d{4}$/.test(pin))) {
-        showToast('Enter a 4-digit numeric PIN');
-        return;
-    }
+    const pin = (document.getElementById('setPinInput')?.value || '').replace(/[^\d]/g, '').slice(0, 4);
     state.profile.pin = pin;
     saveState();
-    showToast(pin ? '4-digit ByeApp PIN enabled' : 'PIN lock cleared');
+    document.getElementById('setPinInput').value = '';
+    showToast(pin ? 'Security PIN enabled!' : 'Security PIN cleared');
 }
 
 function attemptUnlock() {
@@ -6790,55 +6550,44 @@ function attemptUnlock() {
         document.getElementById('unlockPinInput').value = '';
         document.getElementById('pinErrorMsg').textContent = '';
     } else {
-        document.getElementById('pinErrorMsg').textContent = 'Incorrect PIN. Try again.';
+        document.getElementById('pinErrorMsg').textContent = 'Incorrect PIN. Please try again.';
     }
 }
 
 function openNotificationsModal() {
-    renderNotificationsList();
+    const listEl = document.getElementById('notificationsList');
+    if (listEl) {
+        const notifs = (state.notifications || []).filter(n => !dismissedNotifIds.has(String(n.id || '')));
+        if (!notifs.length) {
+            listEl.innerHTML = `<p style="text-align:center;color:var(--text-secondary);padding:18px;font-size:0.84rem;">No notifications yet.</p>`;
+        } else {
+            listEl.innerHTML = notifs.map(n => `
+                <div class="notif-item ${n.unread ? 'unread' : ''}">
+                    <div style="flex:1;min-width:0;">
+                        <div style="font-size:0.84rem;">${escapeHtml(n.text || '')}</div>
+                        <div style="font-size:0.7rem;color:var(--text-secondary);margin-top:2px;">${formatUploadTimestamp(n.ts)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+    }
     document.getElementById('notificationsModal')?.classList.add('open');
 }
 
-function renderNotificationsList() {
-    const listEl = document.getElementById('notificationsList');
-    const badge = document.getElementById('notifBadge');
-    const visibleNotifs = (state.notifications || []).filter(n => n && !dismissedNotifIds.has(String(n.id || '')));
-    const unreadCount = visibleNotifs.filter(n => n.unread).length;
-
-    if (badge) {
-        badge.textContent = String(unreadCount);
-        badge.classList.toggle('show', unreadCount > 0);
-    }
-    if (!listEl) return;
-    if (!visibleNotifs.length) {
-        listEl.innerHTML = `<p style="text-align:center;color:var(--text-secondary);font-size:0.84rem;padding:18px;">No notifications yet.</p>`;
-        return;
-    }
-    listEl.innerHTML = visibleNotifs.map(n => `
-        <div class="notif-item ${n.unread ? 'unread' : ''}">
-            <div style="flex:1;font-size:0.84rem;">${escapeHtml(n.text)}</div>
-            <span style="font-size:0.7rem;color:var(--text-secondary);">${formatShortClockForCountry(n.ts, getTargetCountryKey())}</span>
-        </div>
-    `).join('');
+function markAllNotificationsRead() {
+    (state.notifications || []).forEach(n => { n.unread = false; });
+    saveState();
+    updateNotifBadge();
+    openNotificationsModal();
 }
 
-function markAllNotificationsRead() {
-    const myUid = state.profile.uid || '';
-    (state.notifications || []).forEach(n => {
-        if (!n) return;
-        n.unread = false;
-        if (n.id) {
-            dismissedNotifIds.add(String(n.id));
-            if (firebaseDb && myUid) {
-                firebaseDb.ref(`byeapp/notifications/${myUid}/${n.id}`).remove().catch(() => {});
-            }
-        }
-    });
-    state.notifications = [];
-    saveDismissedNotifIds();
-    saveState();
-    renderNotificationsList();
-    showToast('All notifications cleared');
+function updateNotifBadge() {
+    const unread = (state.notifications || []).filter(n => n && n.unread && !dismissedNotifIds.has(String(n.id || ''))).length;
+    const badge = document.getElementById('notifBadge');
+    if (badge) {
+        badge.textContent = unread > 99 ? '99+' : String(unread);
+        badge.classList.toggle('show', unread > 0);
+    }
 }
 
 function exportBackup() {
@@ -6846,9 +6595,10 @@ function exportBackup() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `byeapp_backup_${Date.now()}.json`;
+    a.download = `byeapp_backup_${new Date().toISOString().slice(0,10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    showToast('Backup exported!');
 }
 
 function importBackup(event) {
@@ -6858,396 +6608,278 @@ function importBackup(event) {
     reader.onload = (e) => {
         try {
             const parsed = JSON.parse(e.target.result);
-            if (parsed && parsed.profile) {
+            if (parsed && typeof parsed === 'object') {
                 state = { ...createDefaultState(), ...parsed };
                 saveState();
                 bootByeAppRuntime();
-                showToast('ByeApp backup restored!');
+                showToast('Backup imported successfully!');
             }
         } catch (err) {
-            showToast('Invalid backup JSON file');
+            showToast('Invalid backup file');
         }
     };
     reader.readAsText(file);
+    event.target.value = '';
 }
 
 function resetAllData() {
     localStorage.removeItem(BYEAPP_STORAGE_KEY);
     state = createDefaultState();
     saveState();
-    bootByeAppRuntime();
-    showToast('Local data reset');
+    location.reload();
 }
 
-function updateTopAndComposerAvatars() {
-    const compAv = document.getElementById('composerAvatar');
-    if (compAv) compAv.innerHTML = renderAvatarHtml(state.profile.name, state.profile.avatarDataUrl);
-}
-
-function attachFirebaseLiveListeners() {
+function initFirebaseRealtimeListeners() {
     if (!firebaseDb || !state.profile.uid) return;
     const myUid = state.profile.uid;
 
     try {
-        if ('Notification' in window && Notification.permission === 'default') {
-            Notification.requestPermission().catch(() => {});
-        }
+        const myPresenceRef = firebaseDb.ref(`byeapp/presence/${myUid}`);
+        const myMemberRef = firebaseDb.ref(`byeapp/members/${myUid}`);
+        myPresenceRef.set({ online: true, lastSeen: getServerTimestampSafe() }).catch(() => {});
+        myMemberRef.update({ lastSeen: getServerTimestampSafe() }).catch(() => {});
+        myPresenceRef.onDisconnect().set({ online: false, lastSeen: getServerTimestampSafe() }).catch(() => {});
+        myMemberRef.onDisconnect().update({ lastSeen: getServerTimestampSafe() }).catch(() => {});
     } catch (e) {}
-
-    const presRef = firebaseDb.ref(`byeapp/presence/${myUid}`);
-    recordAppPresenceTimestamp(true);
-    presRef.onDisconnect().set({
-        online: false,
-        lastSeen: getServerTimestampSafe()
-    }).catch(() => {});
-
-    firebaseDb.ref(`byeapp/members/${myUid}`).onDisconnect().update({
-        lastSeen: getServerTimestampSafe()
-    }).catch(() => {});
 
     firebaseDb.ref('byeapp/presence').on('value', (snap) => {
         presenceMap = snap.val() || {};
-        let deliveryUpdated = false;
-        (state.contacts || []).forEach(c => {
-            if (!c || c.isPrivateAi || isAiAssistantRoom(c.id)) return;
-            const rUid = resolveRemoteUidForContact(c);
-            if (rUid && isUserReallyOnline(rUid, false)) {
-                const pairKey = [myUid, rUid].sort().join('__');
-                (state.messages[c.id] || []).forEach(m => {
-                    if (m && m.out && !m.delivered) {
-                        m.delivered = true;
-                        deliveryUpdated = true;
-                        if (m.id) {
-                            firebaseDb.ref(`byeapp/dm/${pairKey}/${m.id}`).update({ delivered: true }).catch(() => {});
-                        }
-                    }
-                });
-            }
-        });
-        if (deliveryUpdated) saveState();
         renderContacts();
         syncActiveChatHeaderPresence();
-        if (document.getElementById('chats-view')?.classList.contains('active')) {
-            renderMessages();
-        }
-        if (document.getElementById('watch-view')?.classList.contains('active')) {
-            renderRoomContactPicker();
-            renderLiveContactPicker();
-        }
-        if (document.getElementById('feed-view')?.classList.contains('active')) renderFeed();
+        if (document.getElementById('watch-view')?.classList.contains('active')) renderRoomsView();
+    });
+
+    firebaseDb.ref('byeapp/typing').on('value', (snap) => {
+        typingMap = snap.val() || {};
+        syncActiveChatHeaderPresence();
     });
 
     firebaseDb.ref('byeapp/members').on('value', (snap) => {
-        const val = snap.val() || {};
-        membersByUid = val;
+        const data = snap.val() || {};
+        registeredMembers = [];
+        membersByUid = {};
         membersByPhone = {};
-        registeredMembers = Object.values(val);
-        registeredMembers.forEach(m => {
-            if (m && m.phone) {
-                const digits = normalizePhoneDigits(m.phone);
-                if (digits) membersByPhone[digits] = m;
-            }
+        Object.keys(data).forEach(uid => {
+            const m = data[uid];
+            if (!m) return;
+            const entry = { ...m, uid: m.uid || uid };
+            registeredMembers.push(entry);
+            membersByUid[entry.uid] = entry;
+            const digits = normalizePhoneDigits(entry.phone);
+            if (digits) membersByPhone[digits] = entry;
         });
-        (state.contacts || []).forEach(c => {
-            if (!c || c.isPrivateAi || isAiAssistantRoom(c.id)) return;
-            const matched = findRegisteredMemberByPhone(c.phone);
-            if (matched && matched.uid && c.id !== matched.uid) {
-                const oldId = c.id;
-                c.id = matched.uid;
-                c.uid = matched.uid;
-                if (matched.avatarDataUrl) c.avatarDataUrl = matched.avatarDataUrl;
-                if (state.messages[oldId] && !state.messages[matched.uid]) {
-                    state.messages[matched.uid] = state.messages[oldId];
-                    delete state.messages[oldId];
-                }
-                if (state.activeChatId === oldId) state.activeChatId = matched.uid;
-            }
-        });
-        saveState();
         renderContacts();
         syncActiveChatHeaderPresence();
-        if (document.getElementById('watch-view')?.classList.contains('active')) {
-            renderRoomContactPicker();
-            renderLiveContactPicker();
-        }
+        if (document.getElementById('watch-view')?.classList.contains('active')) renderRoomsView();
     });
 
-    firebaseDb.ref('byeapp/posts').limitToLast(60).on('value', (snap) => {
-        const val = snap.val() || {};
-        const cloudPosts = Object.values(val).filter(p => p && !deletedItemIds.has(p.id) && p.type !== 'video' && p.type !== 'reel' && p.type !== 'vibe');
-        const map = new Map();
-        (state.posts || []).forEach(p => { if (p && p.id && p.type !== 'video' && p.type !== 'reel' && p.type !== 'vibe') map.set(p.id, p); });
-        cloudPosts.forEach(p => {
-            const existing = map.get(p.id);
-            if (existing && existing.mediaDataUrl && !p.mediaDataUrl) {
-                p.mediaDataUrl = existing.mediaDataUrl;
-            }
-            map.set(p.id, p);
+    firebaseDb.ref('byeapp/posts').on('value', (snap) => {
+        const data = snap.val() || {};
+        const cloudPosts = Object.values(data).filter(Boolean);
+        const byId = new Map();
+        cloudPosts.forEach(p => byId.set(p.id, p));
+        (state.posts || []).forEach(localP => {
+            if (localP && !byId.has(localP.id)) byId.set(localP.id, localP);
         });
-        state.posts = Array.from(map.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-        saveState();
-        if (document.getElementById('feed-view')?.classList.contains('active')) renderFeed();
+        state.posts = Array.from(byId.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        renderFeed();
     });
 
-    firebaseDb.ref('byeapp/stories').limitToLast(40).on('value', (snap) => {
-        const val = snap.val() || {};
-        const cloudStories = Object.values(val).filter(s => s && !deletedItemIds.has(s.id));
-        const map = new Map();
-        (state.stories || []).forEach(s => { if (s && s.id) map.set(s.id, s); });
-        cloudStories.forEach(s => map.set(s.id, s));
-        state.stories = Array.from(map.values());
-        saveState();
+    firebaseDb.ref('byeapp/stories').on('value', (snap) => {
+        const data = snap.val() || {};
+        state.stories = Object.values(data).filter(Boolean).sort((a, b) => (b.ts || 0) - (a.ts || 0));
         renderStories();
     });
 
-    /* Live Streams Listener + Instant Live Display Alert for Invited Contacts */
     firebaseDb.ref('byeapp/live_streams').on('value', (snap) => {
-        const val = snap.val() || {};
-        liveStreamsList = Object.values(val).filter(s => s && s.isLive);
-        updateLiveNavBadges();
-
+        const data = snap.val() || {};
+        const prevIds = new Set(announcedLiveIds);
+        liveStreamsList = Object.values(data).filter(s => s && s.isLive).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
         const myPhone = state.profile.phone || '';
-        liveStreamsList.forEach(stream => {
-            if (!stream || !stream.id || stream.hostUid === myUid || announcedLiveIds.has(stream.id)) return;
-            const isInvited = Array.isArray(stream.invitedUids) && stream.invitedUids.length > 0
-                ? (stream.invitedUids.includes(myUid) || (myPhone && Array.isArray(stream.invitedPhones) && stream.invitedPhones.some(p => isPhoneMatch(p, myPhone))))
-                : true;
 
-            if (isInvited) {
-                announcedLiveIds.add(stream.id);
-                playMessageChime();
-                showLiveDisplayBanner({
-                    title: `🔴 ${stream.hostName || 'ByeApp Creator'} is LIVE!`,
-                    body: `${stream.title || 'Live Room'} • Tap to join stream`,
-                    avatarName: stream.hostName,
-                    avatarUrl: stream.hostAvatar,
-                    badgeText: 'LIVE NOW',
-                    isLiveAlert: true,
-                    onClick: () => {
-                        switchView('watch');
-                        openLiveStreamViewer(stream.id);
-                    }
-                });
-                triggerBrowserNotification(
-                    `🔴 ${stream.hostName || 'ByeApp'} is LIVE!`,
-                    stream.title || 'Tap to join live broadcast'
-                );
+        liveStreamsList.forEach(s => {
+            if (!s || !s.id || s.hostUid === myUid || s.id === currentLiveStreamId) return;
+            const isInvited = !Array.isArray(s.invitedUids) || s.invitedUids.length === 0
+                || s.invitedUids.includes(myUid)
+                || (myPhone && Array.isArray(s.invitedPhones) && s.invitedPhones.some(p => isPhoneMatch(p, myPhone)));
+
+            if (isInvited && !prevIds.has(s.id)) {
+                announcedLiveIds.add(s.id);
+                if (dmInitialHydrated) {
+                    playMessageChime();
+                    showLiveDisplayBanner({
+                        title: `🔴 ${s.hostName || 'ByeApp Member'} is LIVE!`,
+                        body: s.title || 'Tap to join the live stream now',
+                        avatarName: s.hostName || 'L',
+                        avatarUrl: s.hostAvatar || '',
+                        badgeText: 'LIVE',
+                        isLiveAlert: true,
+                        onClick: () => {
+                            switchView('watch');
+                            setRoomMode('live');
+                            openLiveStreamViewer(s.id);
+                        }
+                    });
+                    triggerBrowserNotification(`🔴 ${s.hostName || 'ByeApp'} is LIVE!`, s.title || 'Tap to watch now');
+                }
             }
         });
 
+        updateLiveNavBadges();
         renderActiveLiveStreamsList();
     });
 
-    firebaseDb.ref(`byeapp/notifications/${myUid}`).limitToLast(30).on('value', (snap) => {
-        const val = snap.val() || {};
-        const list = Object.values(val)
-            .filter(n => n && !dismissedNotifIds.has(String(n.id || '')))
-            .sort((a, b) => (b.ts || 0) - (a.ts || 0));
-        state.notifications = list;
+    firebaseDb.ref(`byeapp/notifications/${myUid}`).on('value', (snap) => {
+        const data = snap.val() || {};
+        state.notifications = Object.values(data).filter(Boolean).sort((a, b) => (b.ts || 0) - (a.ts || 0));
         saveState();
-        renderNotificationsList();
+        updateNotifBadge();
     });
 
-    firebaseDb.ref('byeapp/calls').on('value', (snap) => {
-        const val = snap.val() || {};
-        Object.entries(val).forEach(([pairKey, callData]) => {
-            if (!callData) return;
-            if (callData.calleeUid === myUid && callData.status === 'ringing' && !activeCallSession) {
-                handleIncomingFirebaseCall(pairKey, callData);
-            }
-        });
-    });
-
-    /* Real-time Direct Messages Sync + Instant Display Alert Banner */
-    firebaseDb.ref('byeapp/dm').on('value', (snap) => {
+    firebaseDb.ref('byeapp/direct_messages').on('value', (snap) => {
         const allPairs = snap.val() || {};
-        let changed = false;
-        let latestNewIncoming = null;
+        let dirty = false;
+        let newestIncomingAlert = null;
 
-        Object.entries(allPairs).forEach(([pairKey, msgsObj]) => {
-            if (!pairKey.includes(myUid) || !msgsObj) return;
+        Object.keys(allPairs).forEach(pairKey => {
+            if (!pairKey.includes(myUid)) return;
             const parts = pairKey.split('__');
             const otherUid = parts[0] === myUid ? parts[1] : parts[0];
             if (!otherUid) return;
 
-            let contact = (state.contacts || []).find(c => c.id === otherUid || c.uid === otherUid);
-            if (!contact) {
-                const member = membersByUid[otherUid] || {};
-                contact = {
-                    id: otherUid,
-                    uid: otherUid,
-                    name: member.name || 'ByeApp Member',
-                    phone: member.phone || '',
-                    countryKey: member.countryKey || getTargetCountryKey(),
-                    avatarDataUrl: member.avatarDataUrl || '',
-                    online: isUserReallyOnline(otherUid, false)
-                };
-                state.contacts.push(contact);
-                changed = true;
-            }
+            const threadObj = allPairs[pairKey] || {};
+            state.messages[otherUid] = state.messages[otherUid] || [];
+            const existingMap = new Map(state.messages[otherUid].map(m => [m.id, m]));
 
-            const threadId = contact.id;
-            state.messages[threadId] = state.messages[threadId] || [];
-
-            Object.values(msgsObj).forEach(m => {
-                if (!m || !m.id) return;
-                const isOut = m.senderUid === myUid;
-                const existingIdx = state.messages[threadId].findIndex(item => item.id === m.id);
-                if (existingIdx < 0) {
-                    state.messages[threadId].push({
-                        id: m.id,
-                        sender: m.sender || contact.name,
-                        senderUid: m.senderUid,
-                        text: m.text || '',
-                        imgDataUrl: m.imgDataUrl || '',
-                        time: m.time || formatShortClockForCountry(m.ts || Date.now(), getTargetCountryKey()),
-                        out: isOut,
-                        delivered: Boolean(m.delivered) || !isOut,
-                        seen: Boolean(m.seen),
-                        ts: m.ts || Date.now()
+            Object.values(threadObj).forEach(msg => {
+                if (!msg || !msg.id) return;
+                const isMine = msg.senderUid === myUid;
+                if (!existingMap.has(msg.id)) {
+                    state.messages[otherUid].push({
+                        id: msg.id,
+                        senderUid: msg.senderUid,
+                        sender: msg.senderName || 'ByeApp Member',
+                        text: msg.text || '',
+                        imgDataUrl: msg.imgDataUrl || '',
+                        time: formatShortClockForCountry(msg.ts, getTargetCountryKey()),
+                        out: isMine,
+                        delivered: true,
+                        seen: Boolean(msg.seen) || (isMine ? false : (document.getElementById('chats-view')?.classList.contains('active') && state.activeChatId === otherUid)),
+                        ts: msg.ts || Date.now()
                     });
-                    changed = true;
+                    dirty = true;
 
-                    if (!isOut && !m.delivered && firebaseDb) {
-                        firebaseDb.ref(`byeapp/dm/${pairKey}/${m.id}`).update({ delivered: true }).catch(() => {});
-                    }
-
-                    if (!isOut && dmInitialHydrated && !seenIncomingMsgIds.has(m.id)) {
-                        seenIncomingMsgIds.add(m.id);
-                        latestNewIncoming = {
-                            threadId,
-                            senderName: m.sender || contact.name || 'ByeApp Member',
-                            avatarUrl: contact.avatarDataUrl || '',
-                            text: m.imgDataUrl ? '📷 Sent a photo' : (m.text || 'New message'),
-                            ts: m.ts || Date.now()
-                        };
-                    } else if (!isOut) {
-                        seenIncomingMsgIds.add(m.id);
-                    }
-                } else {
-                    if (m.seen && !state.messages[threadId][existingIdx].seen) {
-                        state.messages[threadId][existingIdx].seen = true;
-                        changed = true;
-                    }
-                    if (m.delivered && !state.messages[threadId][existingIdx].delivered) {
-                        state.messages[threadId][existingIdx].delivered = true;
-                        changed = true;
+                    if (!isMine && !seenIncomingMsgIds.has(msg.id)) {
+                        seenIncomingMsgIds.add(msg.id);
+                        if (dmInitialHydrated) {
+                            newestIncomingAlert = {
+                                otherUid,
+                                senderName: msg.senderName || 'ByeApp Member',
+                                senderAvatar: membersByUid[otherUid]?.avatarDataUrl || '',
+                                text: msg.imgDataUrl ? '📷 Sent a photo' : (msg.text || 'New message')
+                            };
+                        }
+                    } else if (isMine) {
+                        seenIncomingMsgIds.add(msg.id);
                     }
                 }
             });
-
-            state.messages[threadId].sort((a, b) => (a.ts || 0) - (b.ts || 0));
+            state.messages[otherUid].sort((a, b) => (a.ts || 0) - (b.ts || 0));
         });
 
         dmInitialHydrated = true;
 
-        if (changed) {
+        if (dirty) {
             saveState();
             renderContacts();
-            const isChatsActive = document.getElementById('chats-view')?.classList.contains('active');
-            const isThreadOpen = isChatsActive && (window.innerWidth > 820 || document.getElementById('chats-view')?.classList.contains('thread-open'));
+            renderMessages();
+        }
+        updateUnreadChatsNavBadges();
 
-            if (isChatsActive) {
-                renderMessages();
-                if (isThreadOpen) {
-                    markThreadMessagesSeen(state.activeChatId);
-                }
+        if (newestIncomingAlert) {
+            const isViewingSameChat = document.getElementById('chats-view')?.classList.contains('active')
+                && state.activeChatId === newestIncomingAlert.otherUid
+                && (document.getElementById('chats-view')?.classList.contains('thread-open') || window.innerWidth > 820);
+            if (!isViewingSameChat) {
+                playMessageChime();
+                showLiveDisplayBanner({
+                    title: newestIncomingAlert.senderName,
+                    body: newestIncomingAlert.text,
+                    avatarName: newestIncomingAlert.senderName,
+                    avatarUrl: newestIncomingAlert.senderAvatar,
+                    badgeText: 'MSG',
+                    isLiveAlert: false,
+                    onClick: () => {
+                        switchView('chats');
+                        selectChatContact(newestIncomingAlert.otherUid);
+                    }
+                });
+                triggerBrowserNotification(newestIncomingAlert.senderName, newestIncomingAlert.text);
             }
+        }
+    });
 
-            if (latestNewIncoming) {
-                const viewingSameThread = isThreadOpen && state.activeChatId === latestNewIncoming.threadId;
-                if (!viewingSameThread) {
-                    playMessageChime();
-                    showLiveDisplayBanner({
-                        title: latestNewIncoming.senderName,
-                        body: latestNewIncoming.text,
-                        avatarName: latestNewIncoming.senderName,
-                        avatarUrl: latestNewIncoming.avatarUrl,
-                        badgeText: 'MESSAGE',
-                        isLiveAlert: false,
-                        onClick: () => {
-                            switchView('chats');
-                            selectChatContact(latestNewIncoming.threadId);
-                        }
-                    });
-                    triggerBrowserNotification(latestNewIncoming.senderName, latestNewIncoming.text);
-                }
-            }
+    firebaseDb.ref('byeapp/calls').on('child_added', (snap) => {
+        const val = snap.val();
+        if (val && val.calleeUid === myUid && val.status === 'ringing' && (Date.now() - (val.ts || 0) < 45000)) {
+            handleIncomingCallData(val);
         }
     });
 }
 
 function bootByeAppRuntime() {
-    setColorMode(state.profile.colorMode || 'dark');
-    setTheme(state.profile.theme || 'cyan');
-    updateTopAndComposerAvatars();
+    document.documentElement.setAttribute('data-mode', state.profile.colorMode || 'dark');
+    document.documentElement.setAttribute('data-theme', state.profile.theme || 'cyan');
+    syncProfileVisuals();
+    initEmojiTray();
     renderStories();
     renderFeed();
     renderContacts();
     renderMessages();
     syncActiveChatHeaderPresence();
     renderProfileView();
-    renderNotificationsList();
-    attachFirebaseLiveListeners();
+    syncSettingsInputs();
+    updateNotifBadge();
+    updateUnreadChatsNavBadges();
+    updateLiveNavBadges();
+    initFirebaseRealtimeListeners();
 
     if (state.profile.pin) {
         document.getElementById('lockScreen')?.classList.add('active');
     }
+
+    if ('Notification' in window && Notification.permission === 'default') {
+        try { Notification.requestPermission().catch(() => {}); } catch (e) {}
+    }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('online', () => { updateNetworkBanner(); showToast('Back online!'); });
+window.addEventListener('offline', () => { updateNetworkBanner(); });
+
+window.addEventListener('DOMContentLoaded', async () => {
+    setupPwaManifestAndSw();
+    updateNetworkBanner();
+    await initIndexedDB();
     ensureFirebaseInit();
-    initIndexedDB();
     applyCountry(selectedCountry);
-    renderCountryList();
+    renderCountryList('');
 
     document.getElementById('countryTriggerBtn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         document.getElementById('countryDropdown')?.classList.toggle('open');
     });
-
     document.getElementById('countrySearchInput')?.addEventListener('input', (e) => {
         renderCountryList(e.target.value);
     });
-
     document.addEventListener('click', (e) => {
-        const dd = document.getElementById('countryDropdown');
-        const group = document.getElementById('phoneFieldGroup');
-        if (dd && group && !group.contains(e.target)) {
-            dd.classList.remove('open');
+        const grp = document.getElementById('phoneFieldGroup');
+        if (grp && !grp.contains(e.target)) {
+            document.getElementById('countryDropdown')?.classList.remove('open');
         }
     });
-
-    document.addEventListener('visibilitychange', () => {
-        if (!state.profile.uid) return;
-        recordAppPresenceTimestamp(document.visibilityState === 'visible');
-        if (document.visibilityState === 'visible') {
-            const isChatsActive = document.getElementById('chats-view')?.classList.contains('active');
-            const isThreadOpen = isChatsActive && (window.innerWidth > 820 || document.getElementById('chats-view')?.classList.contains('thread-open'));
-            if (isThreadOpen) markThreadMessagesSeen(state.activeChatId);
-        }
-    });
-
-    window.addEventListener('pagehide', () => {
-        markSelfOfflineNow();
-    });
-
-    window.addEventListener('beforeunload', () => {
-        markSelfOfflineNow();
-    });
-
-    setInterval(() => {
-        if (state.profile.uid && document.visibilityState === 'visible') {
-            recordAppPresenceTimestamp(true);
-        }
-        if (document.getElementById('chats-view')?.classList.contains('active')) {
-            syncActiveChatHeaderPresence();
-            renderContacts();
-        }
-    }, 30000);
 
     const session = ensureActiveCallSession();
-    if (session && isAuthenticatedLoggedInUser(session.uid)) {
+    if (session && session.uid) {
         document.getElementById('authScreen')?.classList.add('hidden');
         document.getElementById('appShell')?.classList.remove('hidden');
         bootByeAppRuntime();
@@ -7255,6 +6887,10 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('appShell')?.classList.add('hidden');
         document.getElementById('authScreen')?.classList.remove('hidden');
     }
+});
+
+window.addEventListener('beforeunload', () => {
+    markSelfOfflineNow();
 });
 </script>
 </body>
